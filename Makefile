@@ -28,4 +28,4 @@ setup: sync
 	uv run --locked prek install
 
 dev:
-	uv run --locked uvicorn app.main:create_app --factory --reload --reload-dir app
+	uv run --locked uvicorn app.main:create_app --factory --reload --reload-dir app --no-access-log

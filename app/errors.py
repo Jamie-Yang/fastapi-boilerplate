@@ -36,4 +36,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def server_error(request: Request, exc: Exception) -> JSONResponse:
         """对未预期的异常返回通用 500 提示，避免泄露内部错误详情。"""
-        return error_response(500, "服务器内部错误")
+        # 未捕获异常由外层框架生成响应，无法经过请求日志中间件。
+        request_id = getattr(request.state, "request_id", None)
+        headers = {"X-Request-ID": request_id} if request_id else None
+        return error_response(500, "服务器内部错误", headers)
