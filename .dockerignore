@@ -1,0 +1,10 @@
+# 仅发送安装依赖和运行服务所需的文件。
+**
+!pyproject.toml
+!uv.lock
+!.env.prod
+!.env.test
+!app/**/*.py
+!migrations/**/*.py
+!migrations/script.py.mako
+!migrations/versions/.gitkeep
