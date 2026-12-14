@@ -7,3 +7,20 @@ dependencies = [
     "fastapi~=0.168.0",
     "uvicorn[standard]~=0.56.0",
 ]
+
+[dependency-groups]
+dev = [
+    "ruff~=0.17.7",
+    "ty~=1.4.0",
+]
+
+[[tool.uv.index]]
+name = "tsinghua"
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["I", "B", "UP", "ASYNC"]

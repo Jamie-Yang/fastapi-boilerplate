@@ -5,6 +5,9 @@ __pycache__/
 # Virtual environments
 .venv/
 
+# Ruff
+.ruff_cache/
+
 # Distribution
 build/
 dist/
