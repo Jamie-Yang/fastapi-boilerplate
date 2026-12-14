@@ -1,4 +1,4 @@
-.PHONY: check lint fmt-check type-check fix fmt sync setup dev
+.PHONY: check lint fmt-check type-check fix fmt sync setup dev db-revision db-upgrade db-current
 
 # 默认执行全部检查，供本地开发和 Git hooks 复用。
 check: lint fmt-check type-check
@@ -29,3 +29,14 @@ setup: sync
 
 dev:
 	uv run --locked uvicorn app.main:create_app --factory --reload --reload-dir app --no-access-log
+
+# 用法：make db-revision message="create users"
+db-revision:
+	@test -n "$$message" || { echo '请通过 message 指定迁移说明'; exit 1; }
+	uv run --locked alembic revision --autogenerate -m "$$message"
+
+db-upgrade:
+	uv run --locked alembic upgrade head
+
+db-current:
+	uv run --locked alembic current
