@@ -222,7 +222,9 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "starlette" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -237,7 +239,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = "~=0.168.0" },
+    { name = "pydantic", specifier = "~=2.14.4" },
     { name = "pydantic-settings", specifier = "~=2.16.4" },
+    { name = "starlette" },
     { name = "uvicorn", extras = ["standard"], specifier = "~=0.56.0" },
 ]
 

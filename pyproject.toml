@@ -5,7 +5,9 @@ description = "A modern FastAPI boilerplate for building web APIs."
 requires-python = ">=3.14"
 dependencies = [
     "fastapi~=0.168.0",
+    "pydantic~=2.14.4",
     "pydantic-settings~=2.16.4",
+    "starlette",
     "uvicorn[standard]~=0.56.0",
 ]
 
