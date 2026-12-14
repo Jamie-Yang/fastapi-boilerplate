@@ -15,12 +15,12 @@ from app.redis import open_redis
 def create_app() -> FastAPI:
     """创建应用实例并注册路由。"""
     settings = load_settings()
-    configure_logging(settings.log_level)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object]]:
         """按配置初始化共享资源，通过请求状态提供给路由。"""
         async with (
+            configure_logging(settings),
             open_database(settings.database_url) as factory,
             open_redis(settings.redis_url) as redis,
         ):

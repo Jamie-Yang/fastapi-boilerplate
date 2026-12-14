@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, PositiveInt, SecretStr
+from pydantic import ByteSize, Field, PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     title: str = "FastAPI Boilerplate"
     docs_enabled: bool = True
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "DEBUG"
+    log_format: Literal["text", "json"] = "text"
+    log_file_enabled: bool = False
+    log_dir: Path = Path("logs")
+    log_max_size: ByteSize = Field(default=ByteSize(100_000_000), gt=0)
+    log_retention_days: PositiveInt = 30
+    log_compress: bool = True
     database_url: SecretStr | None = None
     redis_url: SecretStr | None = None
     redis_key_prefix: str = Field(default="fastapi-boilerplate:local", min_length=1)
