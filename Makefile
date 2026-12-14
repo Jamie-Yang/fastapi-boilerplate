@@ -1,4 +1,4 @@
-.PHONY: check lint fmt-check type-check fix fmt sync setup
+.PHONY: check lint fmt-check type-check fix fmt sync setup dev
 
 # 默认执行全部检查，供本地开发和 Git hooks 复用。
 check: lint fmt-check type-check
@@ -26,3 +26,6 @@ sync:
 # 首次克隆后安装开发依赖和本地 Git 钩子。
 setup: sync
 	uv run --locked prek install
+
+dev:
+	uv run --locked uvicorn app.main:create_app --factory --reload --reload-dir app
