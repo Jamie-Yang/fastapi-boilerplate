@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "DEBUG"
     database_url: SecretStr | None = None
     redis_url: SecretStr | None = None
+    redis_key_prefix: str = Field(default="fastapi-boilerplate:local", min_length=1)
+    redis_default_ttl_seconds: PositiveInt = 300
 
 
 def load_settings() -> Settings:

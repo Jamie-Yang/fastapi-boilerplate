@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.health import router as health_router
+from app.cache import RedisCache
 from app.config import load_settings
 from app.database import open_database
 from app.errors import register_exception_handlers
@@ -23,7 +24,14 @@ def create_app() -> FastAPI:
             open_database(settings.database_url) as factory,
             open_redis(settings.redis_url) as redis,
         ):
-            yield {"session_factory": factory, "redis": redis}
+            cache = None
+            if redis is not None:
+                cache = RedisCache(
+                    client=redis,
+                    prefix=settings.redis_key_prefix,
+                    default_ttl_seconds=settings.redis_default_ttl_seconds,
+                )
+            yield {"session_factory": factory, "redis": redis, "cache": cache}
 
     app = FastAPI(
         title=settings.title,
