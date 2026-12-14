@@ -8,6 +8,7 @@ from app.config import load_settings
 from app.database import open_database
 from app.errors import register_exception_handlers
 from app.logging import RequestLogMiddleware, configure_logging
+from app.redis import open_redis
 
 
 def create_app() -> FastAPI:
@@ -17,9 +18,12 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object]]:
-        """启动时按配置创建会话工厂，通过请求状态提供给路由。"""
-        async with open_database(settings.database_url) as factory:
-            yield {"session_factory": factory}
+        """按配置初始化共享资源，通过请求状态提供给路由。"""
+        async with (
+            open_database(settings.database_url) as factory,
+            open_redis(settings.redis_url) as redis,
+        ):
+            yield {"session_factory": factory, "redis": redis}
 
     app = FastAPI(
         title=settings.title,

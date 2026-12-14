@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     docs_enabled: bool = True
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "DEBUG"
     database_url: SecretStr | None = None
+    redis_url: SecretStr | None = None
 
 
 def load_settings() -> Settings:

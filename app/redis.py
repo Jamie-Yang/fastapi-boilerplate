@@ -1,0 +1,38 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+from fastapi import Depends, Request
+from pydantic import SecretStr
+from redis.asyncio import BlockingConnectionPool, Redis
+
+
+@asynccontextmanager
+async def open_redis(url: SecretStr | None) -> AsyncGenerator[Redis | None]:
+    """每个应用实例共享一个异步客户端，退出时由客户端关闭连接池。"""
+    if url is None:
+        yield None
+        return
+
+    pool = BlockingConnectionPool.from_url(
+        url.get_secret_value(),
+        decode_responses=True,
+        max_connections=10,
+        timeout=2,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+    )
+    async with Redis.from_pool(pool) as client:
+        yield client
+
+
+async def get_redis(request: Request) -> Redis:
+    """仅在路由声明 Redis 依赖时检查配置。"""
+    client: Redis | None = request.state.redis
+    if client is None:
+        raise RuntimeError("使用 Redis 前请配置 APP_REDIS_URL")
+    return client
+
+
+# 路由通过参数注入共享客户端，连接由客户端按命令借用和归还。
+RedisDep = Annotated[Redis, Depends(get_redis)]
