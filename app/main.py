@@ -4,8 +4,8 @@ from functools import partial
 from fastapi import FastAPI
 
 from app.api.exception_handlers import register_exception_handlers
-from app.api.middleware import RequestLogMiddleware
 from app.api.openapi import Application
+from app.api.request_log_middleware import RequestLogMiddleware
 from app.api.router import api_router
 from app.core.config import load_settings
 from app.core.lifespan import lifespan
