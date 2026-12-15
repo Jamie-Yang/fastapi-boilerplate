@@ -35,7 +35,7 @@ def mask_sensitive(text: str) -> str:
     return _PHONE.sub(r"\1****\2", text)
 
 
-def mask_uvicorn_error(record: logging.LogRecord) -> logging.LogRecord:
+def mask_error_record(record: logging.LogRecord) -> logging.LogRecord:
     """先展开异常链和请求 ID，再脱敏，避免输出端重新拼接原始堆栈。"""
     if record.levelno < logging.WARNING and not record.exc_info:
         return record

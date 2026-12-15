@@ -2,6 +2,7 @@ import os
 import tomllib
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ByteSize, Field, PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
@@ -34,18 +35,26 @@ class HttpSettings(BaseModel, extra="forbid", allow_inf_nan=False):
     timeout_seconds: PositiveFloat = 5.0
 
 
+class SchedulerSettings(BaseModel, extra="forbid"):
+    """单进程调度无需 Redis，多进程由共享 Redis 协调。"""
+
+    mode: Literal["off", "local", "distributed"] = "off"
+    timezone: ZoneInfo = ZoneInfo("Asia/Shanghai")
+
+
 class TomlSettings(BaseModel, extra="forbid", hide_input_in_errors=True):
     """限定 TOML 的公开配置分组，避免连接地址写入版本库。"""
 
     app: AppSettings = Field(default_factory=AppSettings)
     log: LogSettings = Field(default_factory=LogSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
+    scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
     database: DatabasePoolSettings = Field(default_factory=DatabasePoolSettings)
     redis: RedisPolicy
 
 
 class Settings(BaseSettings, AppSettings):
-    """应用配置，分组字段对应 APP_LOG_*、APP_HTTP_*、APP_DATABASE_* 和 APP_REDIS_*。"""
+    """应用配置，按分组覆盖字段，例如 APP_SCHEDULER_MODE。"""
 
     model_config = SettingsConfigDict(
         env_prefix="APP_",
@@ -60,6 +69,7 @@ class Settings(BaseSettings, AppSettings):
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     log: LogSettings = Field(default_factory=LogSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
+    scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
     redis: RedisSettings
 
     @classmethod

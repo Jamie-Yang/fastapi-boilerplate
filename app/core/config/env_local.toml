@@ -15,6 +15,11 @@ compress = true
 # 连接、读写和等待连接池分别使用此超时值。
 timeout_seconds = 5
 
+[scheduler]
+# off 关闭，local 每个进程独立调度，distributed 通过 Redis 选出一个调度进程。
+mode = "off"
+timezone = "Asia/Shanghai"
+
 [database]
 # 单进程连接上限为 pool_size + max_overflow，默认不创建额外连接。
 pool_size = 5

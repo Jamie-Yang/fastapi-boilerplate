@@ -1,4 +1,4 @@
-from .settings import HttpSettings, LogSettings, Settings, load_settings
+from .settings import HttpSettings, LogSettings, SchedulerSettings, Settings, load_settings
 from .storage import DatabaseSettings, RedisSettings
 
 __all__ = [
@@ -6,6 +6,7 @@ __all__ = [
     "HttpSettings",
     "LogSettings",
     "RedisSettings",
+    "SchedulerSettings",
     "Settings",
     "load_settings",
 ]
