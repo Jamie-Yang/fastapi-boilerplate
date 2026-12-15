@@ -11,6 +11,19 @@ from app.core.http import REQUEST_ID_HEADER
 logger = logging.getLogger("app.logging")
 
 
+def _route_template(scope: Scope) -> str:
+    """记录挂载后的路由模板，不用包含业务参数的真实请求路径兜底。"""
+    # FastAPI 0.168 将 include_router 的完整路径保存在匹配上下文中，route 仍是原始路由。
+    context = scope.get("fastapi", {}).get("effective_route_context")
+    route = scope.get("route")
+    template = getattr(context, "path_format", None) or getattr(route, "path", None)
+    if not template:
+        return "unmatched"
+    # 使用最外层的部署前缀，避免把子应用挂载点里的动态参数写入日志。
+    root = scope.get("app_root_path", scope.get("root_path", ""))
+    return root.rstrip("/") + template
+
+
 def _client_ip(scope: Scope) -> str:
     """只记录 ASGI 提供的 IP，代理头由服务器按可信代理配置解析。"""
     client = scope.get("client")
@@ -55,14 +68,13 @@ class RequestLogMiddleware:
                 exc.add_note(f"request_id={current_id}")
                 raise
             finally:
-                route = getattr(scope.get("route"), "path", "unmatched")
                 logger.log(
                     logging.ERROR if status >= 500 else logging.INFO,
                     "http.request",
                     extra={
                         "client_ip": _client_ip(scope),
                         "method": scope["method"],
-                        "route": route,
+                        "route": _route_template(scope),
                         "status": status,
                         "duration_ms": round((perf_counter() - start) * 1000, 1),
                     },
