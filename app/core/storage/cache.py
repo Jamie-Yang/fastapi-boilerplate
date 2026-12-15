@@ -1,7 +1,6 @@
 from dataclasses import dataclass
-from typing import Annotated, cast
+from typing import cast
 
-from fastapi import Depends, Request
 from redis.asyncio import Redis
 from redis.asyncio.lock import Lock
 
@@ -44,15 +43,3 @@ class RedisCache:
             blocking=wait_seconds > 0,
             blocking_timeout=wait_seconds,
         )
-
-
-async def get_cache(request: Request) -> RedisCache:
-    """从应用生命周期中取得缓存实例。"""
-    cache: RedisCache | None = request.state.cache
-    if cache is None:
-        raise RuntimeError("使用缓存前请配置 APP_REDIS_URL")
-    return cache
-
-
-# 路由通过 CacheDep 注入带命名空间的缓存。
-CacheDep = Annotated[RedisCache, Depends(get_cache)]

@@ -1,0 +1,47 @@
+"""公共路由依赖，业务模块可按需注入会话、缓存或 Redis 客户端。"""
+
+from collections.abc import AsyncGenerator
+from typing import Annotated
+
+from fastapi import Depends, Request
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.storage.cache import RedisCache
+
+
+async def get_session(request: Request) -> AsyncGenerator[AsyncSession]:
+    """按请求创建会话，写入事务由业务代码显式提交。"""
+    factory: async_sessionmaker[AsyncSession] | None = request.state.session_factory
+    if factory is None:
+        raise RuntimeError("使用数据库前请配置 APP_DATABASE_URL")
+    async with factory() as session:
+        yield session
+
+
+# 路由通过参数声明数据库依赖，同一请求默认复用同一个会话。
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def get_redis(request: Request) -> Redis:
+    """仅在路由声明 Redis 依赖时检查配置。"""
+    client: Redis | None = request.state.redis
+    if client is None:
+        raise RuntimeError("使用 Redis 前请配置 APP_REDIS_URL")
+    return client
+
+
+# 路由通过参数注入共享客户端，连接由客户端按命令借用和归还。
+RedisDep = Annotated[Redis, Depends(get_redis)]
+
+
+async def get_cache(request: Request) -> RedisCache:
+    """从应用生命周期中取得缓存实例。"""
+    cache: RedisCache | None = request.state.cache
+    if cache is None:
+        raise RuntimeError("使用缓存前请配置 APP_REDIS_URL")
+    return cache
+
+
+# 路由通过 CacheDep 注入带命名空间的缓存。
+CacheDep = Annotated[RedisCache, Depends(get_cache)]

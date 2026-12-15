@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import load_settings
-from app.models import Base
+from app.models.registry import target_metadata
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ def include_name(name: str | None, type_: str, parent_names: NameFilterParentNam
     if type_ != "table":
         return True
     table = parent_names["schema_qualified_table_name"]
-    return table in Base.metadata.tables
+    return table in target_metadata.tables
 
 
 def skip_empty_revision(
@@ -44,7 +44,7 @@ def run_migrations(connection: Connection | None = None) -> None:
     context.configure(
         connection=connection,
         dialect_name="mysql",
-        target_metadata=Base.metadata,
+        target_metadata=target_metadata,
         include_name=include_name,
         process_revision_directives=skip_empty_revision,
         literal_binds=context.is_offline_mode(),
