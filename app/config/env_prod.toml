@@ -1,0 +1,16 @@
+[app]
+title = "FastAPI Boilerplate"
+docs_enabled = false
+
+[log]
+level = "INFO"
+format = "json"
+file_enabled = false
+dir = "logs"
+max_size = "100MB"
+retention_days = 30
+compress = true
+
+[redis]
+key_prefix = "fastapi-boilerplate:prod"
+default_ttl_seconds = 300

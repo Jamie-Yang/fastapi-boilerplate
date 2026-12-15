@@ -17,8 +17,6 @@ dist/
 .env
 .env.*
 !.env.example
-!.env.test
-!.env.prod
 
 # Logs
 *.log

@@ -20,16 +20,16 @@ def create_app() -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object]]:
         """按配置初始化共享资源，通过请求状态提供给路由。"""
         async with (
-            configure_logging(settings),
+            configure_logging(settings.log),
             open_database(settings.database_url) as factory,
-            open_redis(settings.redis_url) as redis,
+            open_redis(settings.redis.url) as redis,
         ):
             cache = None
             if redis is not None:
                 cache = RedisCache(
                     client=redis,
-                    prefix=settings.redis_key_prefix,
-                    default_ttl_seconds=settings.redis_default_ttl_seconds,
+                    prefix=settings.redis.key_prefix,
+                    default_ttl_seconds=settings.redis.default_ttl_seconds,
                 )
             yield {"session_factory": factory, "redis": redis, "cache": cache}
 

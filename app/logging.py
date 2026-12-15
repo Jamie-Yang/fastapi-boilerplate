@@ -15,7 +15,7 @@ from concurrent_log_handler import ConcurrentTimedRotatingFileHandler
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.config import Settings
+from app.config import LogSettings
 from app.log_format import AppFormatter
 
 request_id = ContextVar("request_id", default="-")
@@ -31,17 +31,17 @@ def add_request_id(record: logging.LogRecord) -> bool:
 class AppLogFile(ConcurrentTimedRotatingFileHandler):
     """按 UTC 日期和大小轮转，同一目录的多个进程通过文件锁协调写入。"""
 
-    def __init__(self, settings: Settings) -> None:
-        settings.log_dir.mkdir(parents=True, exist_ok=True)
-        self.retention_days = settings.log_retention_days
+    def __init__(self, settings: LogSettings) -> None:
+        settings.dir.mkdir(parents=True, exist_ok=True)
+        self.retention_days = settings.retention_days
         super().__init__(
-            settings.log_dir / "app.log",
+            settings.dir / "app.log",
             when="midnight",
             utc=True,
             encoding="utf-8",
-            maxBytes=settings.log_max_size,
-            use_gzip=settings.log_compress,
-            backupCount=settings.log_retention_days,
+            maxBytes=settings.max_size,
+            use_gzip=settings.compress,
+            backupCount=settings.retention_days,
         )
 
     def getFilesToDelete(self) -> list[str]:
@@ -56,7 +56,7 @@ class AppLogFile(ConcurrentTimedRotatingFileHandler):
 
 
 @asynccontextmanager
-async def configure_logging(settings: Settings) -> AsyncGenerator[None]:
+async def configure_logging(settings: LogSettings) -> AsyncGenerator[None]:
     """在请求线程完成脱敏和格式化，文件写入与压缩交给后台线程。"""
     app_logger = logging.getLogger("app")
     previous_level, previous_propagate = app_logger.level, app_logger.propagate
@@ -64,7 +64,7 @@ async def configure_logging(settings: Settings) -> AsyncGenerator[None]:
     handler: logging.Handler = console
     file_handler = None
     listener = None
-    if settings.log_file_enabled:
+    if settings.file_enabled:
         file_handler = await asyncio.to_thread(AppLogFile, settings)
         queue = SimpleQueue()
         handler = QueueHandler(queue)
@@ -72,8 +72,8 @@ async def configure_logging(settings: Settings) -> AsyncGenerator[None]:
         listener.start()
 
     handler.addFilter(add_request_id)
-    handler.setFormatter(AppFormatter(settings.log_format))
-    app_logger.setLevel(settings.log_level)
+    handler.setFormatter(AppFormatter(settings.format))
+    app_logger.setLevel(settings.level)
     app_logger.propagate = False
     app_logger.addHandler(handler)
     try:

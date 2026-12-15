@@ -2,8 +2,7 @@
 **
 !pyproject.toml
 !uv.lock
-!.env.prod
-!.env.test
+!app/config/env_*.toml
 !app/**/*.py
 !migrations/**/*.py
 !migrations/script.py.mako

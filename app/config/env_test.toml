@@ -1,0 +1,16 @@
+[app]
+title = "FastAPI Boilerplate (Test)"
+docs_enabled = true
+
+[log]
+level = "DEBUG"
+format = "text"
+file_enabled = false
+dir = "logs"
+max_size = "100MB"
+retention_days = 30
+compress = true
+
+[redis]
+key_prefix = "fastapi-boilerplate:test"
+default_ttl_seconds = 300

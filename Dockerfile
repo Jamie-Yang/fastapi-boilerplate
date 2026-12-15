@@ -21,7 +21,7 @@ RUN groupadd --gid 10001 app \
     && install -d -o app -g app /app/logs
 
 COPY --from=dependencies /app/.venv /app/.venv
-COPY pyproject.toml .env.prod .env.test ./
+COPY pyproject.toml ./
 COPY migrations/ ./migrations/
 COPY app/ ./app/
 
