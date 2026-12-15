@@ -11,6 +11,7 @@ _SENSITIVE_FIELDS = _HEADER_FIELDS.union(
     {"password", "passwd", "secret", "clientsecret", "apikey", "xapikey"},
     {"token", "accesstoken", "refreshtoken", "idtoken", "authtoken", "xauthtoken"},
     {"accesskeyid", "accesskeysecret", "securitytoken"},
+    {"appmysqlurl", "appredisurl"},
     {"appossaccesskeyid", "appossaccesskeysecret", "apposssecuritytoken"},
     {"xosscredential", "xosssignature", "xosssecuritytoken"},
     {"phone", "phoneno", "phonenumber", "mobile", "mobileno", "mobilenumber"},
