@@ -2,7 +2,7 @@ import os
 import re
 import tomllib
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ByteSize, Field, PositiveFloat, PositiveInt
@@ -65,6 +65,16 @@ class TomlSettings(BaseModel, extra="forbid", hide_input_in_errors=True):
     redis: RedisPolicy
     oss: OSSPolicy
 
+    @classmethod
+    def with_storage_defaults(cls, data: dict[str, Any], *, project: str, env: str) -> Self:
+        """校验公开配置，Redis 和 OSS 显式声明的前缀优先于项目默认值。"""
+        values = data.copy()
+        for group, prefix in (("redis", f"{project}:{env}"), ("oss", f"{project}/{env}")):
+            options = data.get(group)
+            if isinstance(options, dict):
+                values[group] = {"key_prefix": prefix, **options}
+        return cls.model_validate(values)
+
 
 class _RuntimeSettings(BaseSettings):
     """应用、迁移命令和存活探针共用的环境变量解析规则。"""
@@ -113,6 +123,13 @@ class Settings(_AppEnvironment):
     oss: OSSSettings
 
 
+def _read_project_name() -> str:
+    """读取 pyproject.toml 中的项目名，统一为小写并用连字符分隔。"""
+    with (_ROOT / "pyproject.toml").open("rb") as file:
+        name = tomllib.load(file)["project"]["name"]
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
 def _read_environment() -> tuple[str, Path | None, dict[str, Any]]:
     """按 APP_ENV 选择 TOML，仅本地开发加载项目根目录的 .env。"""
     env = os.getenv("APP_ENV", "local")
@@ -142,17 +159,8 @@ def load_api_prefix() -> str:
 def load_settings() -> Settings:
     """合并完整应用配置，允许逐项覆盖 TOML 中的公开参数。"""
     env, env_file, data = _read_environment()
+    config = TomlSettings.with_storage_defaults(data, project=_read_project_name(), env=env)
 
-    # 从 Python 项目名生成稳定的默认前缀，保留各存储显式指定的命名空间。
-    with (_ROOT / "pyproject.toml").open("rb") as file:
-        name = tomllib.load(file)["project"]["name"]
-    project = re.sub(r"[-_.]+", "-", name).lower()
-    for group, prefix in (("redis", f"{project}:{env}"), ("oss", f"{project}/{env}")):
-        options = data.get(group)
-        if isinstance(options, dict):
-            options.setdefault("key_prefix", prefix)
-
-    config = TomlSettings.model_validate(data)
     # 保留嵌套字典，允许环境变量逐项覆盖 TOML 配置。
     groups = config.model_dump(exclude={"app"})
     return Settings(_env_file=env_file, **config.app.model_dump(), **groups)
