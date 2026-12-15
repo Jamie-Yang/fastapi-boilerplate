@@ -1,7 +1,11 @@
 import asyncio
 import logging
+from collections.abc import Iterable
 
 from alembic import context
+from alembic.operations.ops import MigrationScript
+from alembic.runtime.environment import NameFilterParentNames
+from alembic.runtime.migration import MigrationContext
 from alembic.util import CommandError
 from sqlalchemy import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -11,6 +15,28 @@ from app.config import load_settings
 from app.models import Base
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+def include_name(name: str | None, type_: str, parent_names: NameFilterParentNames) -> bool:
+    """只比较已注册模型对应的表。删除整表需显式编写迁移。"""
+    if type_ != "table":
+        return True
+    table = parent_names["schema_qualified_table_name"]
+    return table in Base.metadata.tables
+
+
+def skip_empty_revision(
+    migration_context: MigrationContext,
+    revision: Iterable[str | None],
+    directives: list[MigrationScript],
+) -> None:
+    """仅跳过命令行自动生成的空迁移，保留手写迁移和 alembic check 的行为。"""
+    if not getattr(context.config.cmd_opts, "autogenerate", False):
+        return
+    if all(ops.is_empty() for script in directives for ops in script.upgrade_ops_list):
+        directives.clear()
+        logger.info("已注册模型没有结构变更，跳过生成迁移文件")
 
 
 def run_migrations(connection: Connection | None = None) -> None:
@@ -19,6 +45,8 @@ def run_migrations(connection: Connection | None = None) -> None:
         connection=connection,
         dialect_name="mysql",
         target_metadata=Base.metadata,
+        include_name=include_name,
+        process_revision_directives=skip_empty_revision,
         literal_binds=context.is_offline_mode(),
     )
     with context.begin_transaction():
