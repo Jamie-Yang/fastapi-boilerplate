@@ -3,16 +3,9 @@ from logging.handlers import QueueHandler
 from queue import Full, Queue, ShutDown
 from threading import Thread
 
-_logger = logging.getLogger(__name__)
+from app.core.logging.alerts import console_alert
+
 _DRAIN_TIMEOUT_SECONDS = 5
-
-
-def console_alert(console: logging.Handler, level: int, message: str, **fields: str | int) -> None:
-    """直接交给控制台格式化，避免文件告警再次入队，停机排空时仍可输出。"""
-    path, line, function, _ = _logger.findCaller(stacklevel=2)
-    record = logging.LogRecord(__name__, level, path, line, message, (), None, function)
-    record.event_fields = fields
-    console.handle(record)
 
 
 class FileQueueHandler(QueueHandler):

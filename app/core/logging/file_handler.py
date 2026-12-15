@@ -7,7 +7,7 @@ from pathlib import Path
 from concurrent_log_handler import ConcurrentTimedRotatingFileHandler
 
 from app.core.config import LogSettings
-from app.core.logging.file_queue import console_alert
+from app.core.logging.alerts import console_alert
 
 
 def _error_fields(error: BaseException | None) -> dict[str, str | int]:
