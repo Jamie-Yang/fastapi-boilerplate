@@ -7,7 +7,11 @@ from itertools import islice
 
 # 文本按键值对匹配，结构化字段直接检查键名，两者共用凭据名称。
 _HEADER_KEYS = r"authorization|cookie|set-cookie"
-_SECRET_KEYS = r"password|passwd|secret|(?:access[_-]?|refresh[_-]?)?token|api[_-]?key"
+_SECRET_KEYS = (
+    r"password|passwd|secret|(?:access[_-]?|refresh[_-]?)?token|api[_-]?key"
+    r"|(?:app_oss_)?(?:access[_-]?key[_-]?(?:id|secret)|security[_-]?token)"
+    r"|x-oss-(?:credential|signature|security-token)"
+)
 _HEADER = re.compile(rf"""(?i)(\b(?:{_HEADER_KEYS})["']?\s*[:=]\s*)[^\r\n]+""")
 _SECRET = re.compile(
     rf"""(?ix)(\b(?:{_SECRET_KEYS})"""

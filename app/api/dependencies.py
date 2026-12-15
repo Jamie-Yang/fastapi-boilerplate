@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.distributed_lock import DistributedLock
 from app.core.storage.cache import RedisCache
+from app.core.storage.oss import ObjectStorage
 
 
 async def get_session(request: Request) -> AsyncGenerator[AsyncSession]:
@@ -66,3 +67,14 @@ async def get_http_client(request: Request) -> AsyncClient:
 
 
 HttpClientDep = Annotated[AsyncClient, Depends(get_http_client)]
+
+
+async def get_object_storage(request: Request) -> ObjectStorage:
+    """仅要求使用对象存储的路由配置 OSS。"""
+    storage: ObjectStorage | None = request.state.object_storage
+    if storage is None:
+        raise RuntimeError("使用对象存储前请配置 APP_OSS_*")
+    return storage
+
+
+ObjectStorageDep = Annotated[ObjectStorage, Depends(get_object_storage)]

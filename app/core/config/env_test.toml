@@ -36,3 +36,9 @@ max_connections = 10
 pool_timeout_seconds = 2
 connect_timeout_seconds = 2
 socket_timeout_seconds = 2
+
+[oss]
+# 只配置策略不会启用 OSS。业务使用相对对象键，前缀由客户端统一添加。
+key_prefix = "fastapi-boilerplate/test"
+max_concurrent_uploads = 5
+signed_url_ttl_seconds = 900

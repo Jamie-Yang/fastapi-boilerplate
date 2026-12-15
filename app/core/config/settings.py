@@ -7,7 +7,14 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ByteSize, Field, PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
-from .storage import DatabasePoolSettings, DatabaseSettings, RedisPolicy, RedisSettings
+from .storage import (
+    DatabasePoolSettings,
+    DatabaseSettings,
+    OSSPolicy,
+    OSSSettings,
+    RedisPolicy,
+    RedisSettings,
+)
 
 
 class AppSettings(BaseModel, extra="forbid"):
@@ -51,6 +58,7 @@ class TomlSettings(BaseModel, extra="forbid", hide_input_in_errors=True):
     scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
     database: DatabasePoolSettings = Field(default_factory=DatabasePoolSettings)
     redis: RedisPolicy
+    oss: OSSPolicy
 
 
 class Settings(BaseSettings, AppSettings):
@@ -71,6 +79,7 @@ class Settings(BaseSettings, AppSettings):
     http: HttpSettings = Field(default_factory=HttpSettings)
     scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
     redis: RedisSettings
+    oss: OSSSettings
 
     @classmethod
     def settings_customise_sources(
