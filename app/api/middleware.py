@@ -5,8 +5,7 @@ from time import perf_counter
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.core.context import request_context
-from app.core.http import REQUEST_ID_HEADER
+from app.core.context import REQUEST_ID_HEADER, request_context
 
 logger = logging.getLogger("app.logging")
 

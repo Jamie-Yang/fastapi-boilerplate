@@ -4,6 +4,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from uuid import uuid4
 
+REQUEST_ID_HEADER = "X-Request-ID"
+
 _request_id = ContextVar[str | None]("request_id", default=None)
 
 

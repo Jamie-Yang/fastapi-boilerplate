@@ -7,8 +7,8 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.utils import is_body_allowed_for_status_code
 from starlette.exceptions import HTTPException
 
+from app.core.context import REQUEST_ID_HEADER
 from app.core.errors import ConflictError, NotFoundError, ServiceError
-from app.core.http import REQUEST_ID_HEADER
 from app.schemas.common import ApiResponse, FieldError, ValidationErrorResponse
 
 # 只返回预定义的提示，校验器的原始错误消息可能包含用户输入。

@@ -3,9 +3,7 @@ from http.cookiejar import CookieJar, DefaultCookiePolicy
 import httpx
 
 from app.core.config import HttpSettings
-from app.core.context import get_request_id
-
-REQUEST_ID_HEADER = "X-Request-ID"
+from app.core.context import REQUEST_ID_HEADER, get_request_id
 
 
 def request_id_headers() -> dict[str, str]:
