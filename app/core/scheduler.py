@@ -143,31 +143,13 @@ class TaskScheduler:
     async def _active(self) -> AsyncGenerator[None]:
         """接管时从当前时间重新调度，切换期间错过的任务不会补跑。"""
         scheduler = AsyncIOScheduler(timezone=self._settings.timezone)
-
-        async def run(job: _ScheduledJob) -> None:
-            """暂停后跳过已排队的任务，只跟踪已进入业务代码的协程。"""
-            if scheduler.state != STATE_RUNNING:
-                return
-            task = asyncio.current_task()
-            assert task is not None
-            self._running[task] = job.id
-            try:
-                with request_context():
-                    await job.run()
-            except asyncio.CancelledError:
-                # 停机时由调度器主动取消，避免执行器将正常清理记作任务故障。
-                if scheduler.state == STATE_RUNNING:
-                    raise
-            finally:
-                del self._running[task]
-
         for job in self._jobs.values():
             scheduler.add_job(
-                run,
+                self._run_job,
                 job.trigger,
                 id=job.id,
                 name=job.id,
-                args=(job,),
+                args=(scheduler, job),
                 max_instances=1,
                 coalesce=True,
                 misfire_grace_time=_MISFIRE_GRACE_SECONDS,
@@ -178,6 +160,23 @@ class TaskScheduler:
             yield
         finally:
             await self._shutdown(scheduler)
+
+    async def _run_job(self, scheduler: AsyncIOScheduler, job: _ScheduledJob) -> None:
+        """暂停后跳过已排队的任务，只跟踪已进入业务代码的协程。"""
+        if scheduler.state != STATE_RUNNING:
+            return
+        task = asyncio.current_task()
+        assert task is not None
+        self._running[task] = job.id
+        try:
+            with request_context():
+                await job.run()
+        except asyncio.CancelledError:
+            # 停机时由调度器主动取消，避免执行器将正常清理记作任务故障。
+            if scheduler.state == STATE_RUNNING:
+                raise
+        finally:
+            del self._running[task]
 
     async def _shutdown(self, scheduler: AsyncIOScheduler) -> None:
         """停机和失去调度权时，先停止派发，给运行中的任务留出清理时间。"""
