@@ -7,10 +7,17 @@ from pydantic import BaseModel, ByteSize, Field, PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 
+class AppSettings(BaseModel, extra="forbid"):
+    """应用公开配置，缺省时关闭接口文档。"""
+
+    title: str = "FastAPI Boilerplate"
+    docs_enabled: bool = False
+
+
 class LogSettings(BaseModel, extra="forbid"):
     """日志输出与文件轮转配置。"""
 
-    level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "DEBUG"
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     format: Literal["text", "json"] = "text"
     file_enabled: bool = False
     dir: Path = Path("logs")
@@ -19,15 +26,28 @@ class LogSettings(BaseModel, extra="forbid"):
     compress: bool = True
 
 
-class RedisSettings(BaseModel, extra="forbid"):
-    """Redis 连接地址和缓存策略。"""
+class RedisPolicy(BaseModel, extra="forbid"):
+    """缓存策略要求显式指定环境前缀，避免不同环境共用缓存和锁。"""
 
-    url: SecretStr | None = None
-    key_prefix: str = Field(default="fastapi-boilerplate:local", min_length=1)
+    key_prefix: str = Field(min_length=1, pattern=r"\S")
     default_ttl_seconds: PositiveInt = 300
 
 
-class Settings(BaseSettings):
+class RedisSettings(RedisPolicy):
+    """仅在合并运行时配置时接收 Redis 连接地址。"""
+
+    url: SecretStr | None = None
+
+
+class TomlSettings(BaseModel, extra="forbid", hide_input_in_errors=True):
+    """限定 TOML 的公开配置分组，避免连接地址写入版本库。"""
+
+    app: AppSettings = Field(default_factory=AppSettings)
+    log: LogSettings = Field(default_factory=LogSettings)
+    redis: RedisPolicy
+
+
+class Settings(BaseSettings, AppSettings):
     """应用配置，分组字段对应 APP_LOG_* 和 APP_REDIS_*。"""
 
     model_config = SettingsConfigDict(
@@ -40,11 +60,9 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    title: str = "FastAPI Boilerplate"
-    docs_enabled: bool = True
     database_url: SecretStr | None = None
     log: LogSettings = Field(default_factory=LogSettings)
-    redis: RedisSettings = Field(default_factory=RedisSettings)
+    redis: RedisSettings
 
     @classmethod
     def settings_customise_sources(
@@ -67,14 +85,9 @@ def load_settings() -> Settings:
 
     path = Path(__file__).with_name(f"env_{env}.toml")
     with path.open("rb") as file:
-        config = tomllib.load(file)
+        config = TomlSettings.model_validate(tomllib.load(file))
 
-    if config.keys() - {"app", "log", "redis"}:
-        raise ValueError(f"{path.name} 仅支持 [app]、[log] 和 [redis] 分组")
-    app = config.pop("app", {})
-    if app.keys() - {"title", "docs_enabled"}:
-        raise ValueError("[app] 仅支持 title 和 docs_enabled")
-    if "url" in config.get("redis", {}):
-        raise ValueError("请通过 APP_REDIS_URL 配置 Redis 连接地址")
     env_file = path.parents[2] / ".env" if env == "local" else None
-    return Settings(_env_file=env_file, **app, **config)
+    # 保留嵌套字典，允许环境变量逐项覆盖 TOML 配置。
+    groups = config.model_dump(exclude={"app"})
+    return Settings(_env_file=env_file, **config.app.model_dump(), **groups)
