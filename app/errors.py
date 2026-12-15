@@ -6,7 +6,34 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.utils import is_body_allowed_for_status_code
 from starlette.exceptions import HTTPException
 
-from app.responses import ApiResponse
+from app.responses import ApiResponse, FieldError, ValidationErrorResponse
+
+# 只返回预定义的提示，校验器的原始错误消息可能包含用户输入。
+_VALIDATION_MESSAGES = {
+    "missing": "缺少必填参数",
+    "json_invalid": "JSON 格式错误",
+    "extra_forbidden": "包含未定义的字段",
+    "int_parsing": "请输入整数",
+    "float_parsing": "请输入数字",
+    "bool_parsing": "请输入布尔值",
+    "string_type": "请输入字符串",
+    "string_too_short": "字符串过短",
+    "string_too_long": "字符串过长",
+    "list_type": "请输入数组",
+}
+
+
+def field_error(error: Mapping[str, object]) -> FieldError:
+    """将校验位置转为字段路径，忽略 JSON 偏移量和用户提交的未知字段名。"""
+    kind = str(error.get("type"))
+    location = error.get("loc")
+    parts = list(location) if isinstance(location, (tuple, list)) else []
+    if kind in {"json_invalid", "extra_forbidden"}:
+        parts = parts[:-1]
+    return FieldError(
+        field=".".join(map(str, parts)) or "request",
+        message=_VALIDATION_MESSAGES.get(kind, "参数值无效"),
+    )
 
 
 def error_response(
@@ -30,8 +57,9 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-        """参数校验失败时返回 422，避免回显密码等敏感输入。"""
-        return error_response(422, "请求参数无效")
+        """返回全部字段错误，方便前端一次标出多个问题。"""
+        body = ValidationErrorResponse(data=[field_error(error) for error in exc.errors()])
+        return JSONResponse(status_code=422, content=body.model_dump())
 
     @app.exception_handler(Exception)
     async def server_error(request: Request, exc: Exception) -> JSONResponse:
