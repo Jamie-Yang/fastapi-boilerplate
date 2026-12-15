@@ -6,7 +6,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
-from app.config.settings import DatabaseSettings
+from app.core.config import DatabaseSettings
 
 
 class Base(DeclarativeBase):

@@ -11,7 +11,7 @@ from sqlalchemy import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.config import load_settings
+from app.core.config import load_settings
 from app.models import Base
 
 logging.basicConfig(level=logging.INFO)

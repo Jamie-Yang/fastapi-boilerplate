@@ -2,7 +2,7 @@
 **
 !pyproject.toml
 !uv.lock
-!app/config/env_*.toml
+!app/core/config/env_*.toml
 !app/**/*.py
 !migrations/**/*.py
 !migrations/script.py.mako

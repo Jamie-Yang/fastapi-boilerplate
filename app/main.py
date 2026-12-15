@@ -1,39 +1,14 @@
 import logging
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
-from typing import Any
+from functools import partial
 
 from fastapi import FastAPI
-from fastapi.openapi.utils import validation_error_response_definition
 
-from app.api.health import router as health_router
-from app.cache import RedisCache
-from app.config import load_settings
-from app.database import open_database
-from app.errors import register_exception_handlers
-from app.log_format import mask_uvicorn_error
-from app.logging import RequestLogMiddleware, configure_logging
-from app.redis import open_redis
-from app.responses import ValidationErrorResponse
-
-
-class Application(FastAPI):
-    """沿用 FastAPI 的路由参数判断和 OpenAPI 缓存。"""
-
-    def openapi(self) -> dict[str, Any]:
-        """只替换框架生成的默认校验模型，保留路由显式声明的响应。"""
-        schema = super().openapi()
-        models = schema.get("components", {}).get("schemas", {})
-        if models.get("HTTPValidationError") == validation_error_response_definition:
-            response = ValidationErrorResponse.model_json_schema(
-                mode="serialization",
-                ref_template="#/components/schemas/HTTPValidationError_{model}",
-            )
-            # 将 Pydantic 嵌套模型注册到 OpenAPI，避免与业务模型重名。
-            for name, model in response.pop("$defs", {}).items():
-                models[f"HTTPValidationError_{name}"] = model
-            models["HTTPValidationError"] = response
-        return schema
+from app.api.routes.health import router as health_router
+from app.core.config import load_settings
+from app.core.errors import register_exception_handlers
+from app.core.lifespan import lifespan
+from app.core.logging import RequestLogMiddleware, mask_uvicorn_error
+from app.core.openapi import Application
 
 
 def create_app() -> FastAPI:
@@ -42,26 +17,9 @@ def create_app() -> FastAPI:
     logging.getLogger("uvicorn.error").addFilter(mask_uvicorn_error)
     settings = load_settings()
 
-    @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object]]:
-        """按配置初始化共享资源，通过请求状态提供给路由。"""
-        async with (
-            configure_logging(settings.log),
-            open_database(settings.database) as factory,
-            open_redis(settings.redis) as redis,
-        ):
-            cache = None
-            if redis is not None:
-                cache = RedisCache(
-                    client=redis,
-                    prefix=settings.redis.key_prefix,
-                    default_ttl_seconds=settings.redis.default_ttl_seconds,
-                )
-            yield {"session_factory": factory, "redis": redis, "cache": cache}
-
     app = Application(
         title=settings.title,
-        lifespan=lifespan,
+        lifespan=partial(lifespan, settings),
         openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     )
     app.add_middleware(RequestLogMiddleware)

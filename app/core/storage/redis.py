@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from redis.asyncio import BlockingConnectionPool, Redis
 
-from app.config.settings import RedisSettings
+from app.core.config import RedisSettings
 
 
 @asynccontextmanager
