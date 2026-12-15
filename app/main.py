@@ -3,9 +3,9 @@ from functools import partial
 
 from fastapi import FastAPI
 
+from app.api.exception_handlers import register_exception_handlers
 from app.api.router import api_router
 from app.core.config import load_settings
-from app.core.errors import register_exception_handlers
 from app.core.lifespan import lifespan
 from app.core.logging import RequestLogMiddleware, mask_uvicorn_error
 from app.core.openapi import Application
