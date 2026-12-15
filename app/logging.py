@@ -2,12 +2,10 @@ import asyncio
 import logging
 import re
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
-from logging.handlers import QueueHandler, QueueListener
 from pathlib import Path
-from queue import SimpleQueue
 from time import perf_counter
 from uuid import uuid4
 
@@ -17,6 +15,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import LogSettings
 from app.log_format import AppFormatter
+from app.log_queue import FileQueueHandler, FileQueueListener
 
 request_id = ContextVar("request_id", default="-")
 logger = logging.getLogger(__name__)
@@ -59,34 +58,33 @@ class AppLogFile(ConcurrentTimedRotatingFileHandler):
 async def configure_logging(settings: LogSettings) -> AsyncGenerator[None]:
     """在请求线程完成脱敏和格式化，文件写入与压缩交给后台线程。"""
     app_logger = logging.getLogger("app")
-    previous_level, previous_propagate = app_logger.level, app_logger.propagate
-    console = logging.StreamHandler()
-    handler: logging.Handler = console
-    file_handler = None
-    listener = None
-    if settings.file_enabled:
-        file_handler = await asyncio.to_thread(AppLogFile, settings)
-        queue = SimpleQueue()
-        handler = QueueHandler(queue)
-        listener = QueueListener(queue, console, file_handler)
-        listener.start()
+    formatter = AppFormatter(settings.format)
+    async with AsyncExitStack() as stack:
+        console = logging.StreamHandler()
+        stack.callback(console.close)
+        handlers: list[logging.Handler] = [console]
 
-    handler.addFilter(add_request_id)
-    handler.setFormatter(AppFormatter(settings.format))
-    app_logger.setLevel(settings.level)
-    app_logger.propagate = False
-    app_logger.addHandler(handler)
-    try:
+        if settings.file_enabled:
+            file_handler = await asyncio.to_thread(AppLogFile, settings)
+            stack.callback(file_handler.close)
+            queue_handler = FileQueueHandler()
+            stack.callback(queue_handler.close)
+            listener = FileQueueListener(queue_handler, file_handler, console)
+            listener.start()
+            # 逆序清理：移除处理器、排空队列，再关闭文件和控制台。
+            stack.push_async_callback(asyncio.to_thread, listener.stop)
+            handlers.append(queue_handler)
+
+        stack.callback(app_logger.setLevel, app_logger.level)
+        stack.callback(setattr, app_logger, "propagate", app_logger.propagate)
+        app_logger.setLevel(settings.level)
+        app_logger.propagate = False
+        for handler in handlers:
+            handler.addFilter(add_request_id)
+            handler.setFormatter(formatter)
+            app_logger.addHandler(handler)
+            stack.callback(app_logger.removeHandler, handler)
         yield
-    finally:
-        app_logger.removeHandler(handler)
-        app_logger.setLevel(previous_level)
-        app_logger.propagate = previous_propagate
-        if listener is not None:
-            await asyncio.to_thread(listener.stop)
-        if file_handler is not None:
-            file_handler.close()
-        handler.close()
 
 
 class RequestLogMiddleware:
