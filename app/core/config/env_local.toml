@@ -1,6 +1,7 @@
 [app]
 title = "FastAPI Boilerplate"
-# 服务基础路径也适用于探针和文档。网关保留前缀时填写对应路径（如 "/api"），移除前缀时留空。
+# 网关保留 /api 时，填 "/api"，接口、探针和文档都会挂在该路径下。
+# 网关移除 /api 时，留空并在启动进程中设置 UVICORN_ROOT_PATH=/api，供文档和重定向使用。
 api_prefix = ""
 api_docs_enabled = true
 
