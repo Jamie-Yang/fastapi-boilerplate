@@ -8,6 +8,7 @@ from fastapi.utils import is_body_allowed_for_status_code
 from starlette.exceptions import HTTPException
 
 from app.core.errors import ConflictError, NotFoundError, ServiceError
+from app.core.http import REQUEST_ID_HEADER
 from app.schemas.common import ApiResponse, FieldError, ValidationErrorResponse
 
 # 只返回预定义的提示，校验器的原始错误消息可能包含用户输入。
@@ -75,7 +76,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def server_error(request: Request, exc: Exception) -> JSONResponse:
         """对未预期的异常返回通用 500 提示，避免泄露内部错误详情。"""
-        # 未捕获异常由外层框架生成响应，无法经过请求日志中间件。
+        # 外层框架处理 500 时已退出请求上下文，从请求状态取回原 ID。
         request_id = getattr(request.state, "request_id", None)
-        headers = {"X-Request-ID": request_id} if request_id else None
+        headers = {REQUEST_ID_HEADER: request_id} if request_id else None
         return error_response(500, "服务器内部错误", headers)

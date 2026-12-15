@@ -5,6 +5,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.context import request_context
+from app.core.http import REQUEST_ID_HEADER
 
 logger = logging.getLogger("app.logging")
 
@@ -20,7 +21,7 @@ class RequestLogMiddleware:
             await self.app(scope, receive, send)
             return
 
-        incoming = Headers(scope=scope).get("x-request-id", "")
+        incoming = Headers(scope=scope).get(REQUEST_ID_HEADER, "")
         with request_context(incoming) as current_id:
             scope.setdefault("state", {})["request_id"] = current_id
             start = perf_counter()
@@ -31,7 +32,7 @@ class RequestLogMiddleware:
                 nonlocal status
                 if message["type"] == "http.response.start":
                     status = message["status"]
-                    MutableHeaders(scope=message)["X-Request-ID"] = current_id
+                    MutableHeaders(scope=message)[REQUEST_ID_HEADER] = current_id
                 await send(message)
 
             try:
