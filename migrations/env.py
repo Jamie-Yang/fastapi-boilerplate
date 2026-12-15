@@ -55,11 +55,16 @@ def run_migrations(connection: Connection | None = None) -> None:
 
 async def run_online() -> None:
     """迁移命令使用独立的短连接，复用应用的环境配置。"""
-    url = load_settings().database_url
-    if not url:
+    database = load_settings().database
+    if database.url is None:
         raise CommandError("执行数据库迁移前请配置 APP_DATABASE_URL")
 
-    engine = create_async_engine(url.get_secret_value(), poolclass=NullPool, hide_parameters=True)
+    engine = create_async_engine(
+        database.url.get_secret_value(),
+        connect_args={"connect_timeout": database.connect_timeout_seconds},
+        poolclass=NullPool,
+        hide_parameters=True,
+    )
     try:
         async with engine.connect() as connection:
             await connection.run_sync(run_migrations)

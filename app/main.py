@@ -47,8 +47,8 @@ def create_app() -> FastAPI:
         """按配置初始化共享资源，通过请求状态提供给路由。"""
         async with (
             configure_logging(settings.log),
-            open_database(settings.database_url) as factory,
-            open_redis(settings.redis.url) as redis,
+            open_database(settings.database) as factory,
+            open_redis(settings.redis) as redis,
         ):
             cache = None
             if redis is not None:

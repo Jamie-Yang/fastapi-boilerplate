@@ -11,6 +11,19 @@ max_size = "100MB"
 retention_days = 30
 compress = true
 
+[database]
+# 单进程连接上限为 pool_size + max_overflow，默认不创建额外连接。
+pool_size = 5
+max_overflow = 0
+pool_timeout_seconds = 3
+connect_timeout_seconds = 3
+pool_recycle_seconds = 1800
+
 [redis]
 key_prefix = "fastapi-boilerplate:test"
 default_ttl_seconds = 300
+max_connections = 10
+# 依次限制等待空闲连接、建立连接和读写数据的时间。
+pool_timeout_seconds = 2
+connect_timeout_seconds = 2
+socket_timeout_seconds = 2

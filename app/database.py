@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, Request
-from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
+
+from app.config.settings import DatabaseSettings
 
 
 class Base(DeclarativeBase):
@@ -14,17 +15,21 @@ class Base(DeclarativeBase):
 
 @asynccontextmanager
 async def open_database(
-    url: SecretStr | None,
+    settings: DatabaseSettings,
 ) -> AsyncGenerator[async_sessionmaker[AsyncSession] | None]:
     """应用内复用连接池，关闭时释放连接。"""
-    if url is None:
+    if settings.url is None:
         yield None
         return
 
     engine = create_async_engine(
-        url.get_secret_value(),
+        settings.url.get_secret_value(),
+        connect_args={"connect_timeout": settings.connect_timeout_seconds},
         pool_pre_ping=True,
-        pool_recycle=1800,
+        pool_size=settings.pool_size,
+        max_overflow=settings.max_overflow,
+        pool_timeout=settings.pool_timeout_seconds,
+        pool_recycle=settings.pool_recycle_seconds,
         hide_parameters=True,
     )
     try:
