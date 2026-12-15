@@ -1,4 +1,4 @@
-"""公共路由依赖，按需注入数据库会话、缓存和共享客户端。"""
+"""公共路由依赖，按需注入数据库会话、缓存、分布式锁和共享客户端。"""
 
 from collections.abc import AsyncGenerator
 from typing import Annotated
@@ -8,6 +8,7 @@ from httpx import AsyncClient
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.distributed_lock import DistributedLock
 from app.core.storage.cache import RedisCache
 
 
@@ -46,6 +47,17 @@ async def get_cache(request: Request) -> RedisCache:
 
 # 路由通过 CacheDep 注入带命名空间的缓存。
 CacheDep = Annotated[RedisCache, Depends(get_cache)]
+
+
+async def get_lock(request: Request) -> DistributedLock:
+    """注入分布式锁服务，具体锁由业务代码按需获取。"""
+    lock: DistributedLock | None = request.state.lock
+    if lock is None:
+        raise RuntimeError("使用分布式锁前请配置 APP_REDIS_URL")
+    return lock
+
+
+LockDep = Annotated[DistributedLock, Depends(get_lock)]
 
 
 async def get_http_client(request: Request) -> AsyncClient:

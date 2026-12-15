@@ -2,12 +2,11 @@ from dataclasses import dataclass
 from typing import cast
 
 from redis.asyncio import Redis
-from redis.asyncio.lock import Lock
 
 
 @dataclass(frozen=True)
 class RedisCache:
-    """共享 Redis 客户端，分别管理文本缓存和分布式锁的键名。"""
+    """管理带环境前缀和默认过期时间的 Redis 文本缓存。"""
 
     client: Redis
     prefix: str
@@ -32,14 +31,3 @@ class RedisCache:
     async def delete(self, name: str) -> bool:
         """返回是否删除了已有缓存。"""
         return bool(await self.client.delete(self.key(name)))
-
-    def lock(self, name: str, *, lease_seconds: int, wait_seconds: int = 0) -> Lock:
-        """创建独立的锁对象，默认只尝试一次。租约到期前可调用 reacquire() 续期。"""
-        if lease_seconds <= 0 or wait_seconds < 0:
-            raise ValueError("锁租约必须大于 0 秒，等待时间不能为负数")
-        return self.client.lock(
-            f"{self.prefix}:lock:{name}",
-            timeout=lease_seconds,
-            blocking=wait_seconds > 0,
-            blocking_timeout=wait_seconds,
-        )

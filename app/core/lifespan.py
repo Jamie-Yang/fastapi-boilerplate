@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.core.config import Settings
+from app.core.distributed_lock import DistributedLock
 from app.core.http import create_http_client
 from app.core.logging import configure_logging
 from app.core.storage.cache import RedisCache
@@ -21,10 +22,18 @@ async def lifespan(settings: Settings, app: FastAPI) -> AsyncGenerator[dict[str,
         open_redis(settings.redis) as redis,
     ):
         cache = None
+        lock = None
         if redis is not None:
+            lock = DistributedLock(client=redis, prefix=settings.redis.key_prefix)
             cache = RedisCache(
                 client=redis,
                 prefix=settings.redis.key_prefix,
                 default_ttl_seconds=settings.redis.default_ttl_seconds,
             )
-        yield {"http": http, "session_factory": factory, "redis": redis, "cache": cache}
+        yield {
+            "http": http,
+            "session_factory": factory,
+            "redis": redis,
+            "cache": cache,
+            "lock": lock,
+        }
