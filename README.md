@@ -57,7 +57,8 @@ make dev
 | [app/main.py](app/main.py) | 创建应用、挂载中间件、异常处理器和路由 |
 | [app/api/router.py](app/api/router.py) | 通过 `include_router()` 挂载模块公开的路由 |
 | [app/api/dependencies.py](app/api/dependencies.py) | 用类型注解在路由中注入会话、缓存、锁和共享客户端 |
-| [app/core/lifespan.py](app/core/lifespan.py) | 每个进程初始化共享资源，停机时按相反顺序释放 |
+| [app/core/lifespan.py](app/core/lifespan.py) | 管理日志、共享资源和调度器的启动与关闭顺序 |
+| [app/core/resources.py](app/core/resources.py) | 创建和释放每个进程共享的客户端与会话工厂，供接口和定时任务复用 |
 | [app/models/registry.py](app/models/registry.py) | 显式导入继承 `app.models.Base` 的模型，供 Alembic 识别 |
 | [app/tasks.py](app/tasks.py) | 集中注册各业务模块提供的异步任务 |
 
@@ -69,7 +70,7 @@ make dev
 
 ### MySQL 与迁移
 
-设置 `APP_MYSQL_URL`，使用 `mysql+aiomysql://` 协议，用户名和密码中的特殊字符需要 URL 编码。通过 `SessionDep` 获取当前请求的异步会话，写入事务由业务代码显式提交。后台任务通过 `resources.session_factory` 单独创建会话。
+设置 `APP_MYSQL_URL`，使用 `mysql+aiomysql://` 协议，用户名和密码中的特殊字符需要 URL 编码。接口通过 `SessionDep` 获取当前请求的异步会话。注册依赖 MySQL 的定时任务时，先确认 `resources.session_factory` 可用，每次执行任务时再创建独立会话。写入事务由业务代码显式提交。
 
 注册模型后，先检查目标环境和数据库，再生成并审阅迁移脚本。
 

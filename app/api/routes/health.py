@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from app.api.dependencies import get_resources
 from app.core.storage.readiness import storage_ready
 from app.schemas.common import ApiResponse
 
@@ -18,8 +19,9 @@ async def health() -> ApiResponse[dict[str, str]]:
 )
 async def ready(request: Request, response: Response) -> ApiResponse[dict[str, str]]:
     """检查已配置的 MySQL 和 Redis 是否可用，供部署平台判断能否接收流量。"""
+    resources = get_resources(request)
     headers = {"Cache-Control": "no-store"}
-    if not await storage_ready(request.state.session_factory, request.state.redis):
+    if not await storage_ready(resources.session_factory, resources.redis):
         raise HTTPException(status_code=503, detail="服务暂未就绪", headers=headers)
     response.headers.update(headers)
     return ApiResponse(data={"status": "ready"})

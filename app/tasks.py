@@ -1,4 +1,4 @@
-from app.core.lifespan import Resources
+from app.core.resources import Resources
 from app.core.scheduler import TaskScheduler
 
 
