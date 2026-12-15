@@ -13,6 +13,7 @@ from app.core.config.storage import (
 from app.core.storage.object_key import validate_object_key
 
 if TYPE_CHECKING:
+    from alibabacloud_oss_v2 import PutObjectResult
     from alibabacloud_oss_v2.aio import AsyncClient
 
 
@@ -36,8 +37,8 @@ class ObjectStorage:
 
     async def put_object(
         self, key: str, data: bytes | AsyncIterator[bytes], *, content_type: str | None = None
-    ) -> None:
-        """以私有权限上传字节或异步数据流，流的生命周期由调用方管理。"""
+    ) -> PutObjectResult:
+        """以私有权限上传并返回 SDK 原始结果，异步数据流的生命周期由调用方管理。"""
         import alibabacloud_oss_v2 as oss
 
         request = oss.PutObjectRequest(
@@ -49,7 +50,7 @@ class ObjectStorage:
             body=cast(oss.BodyType, data),
         )
         async with self._uploads:
-            await self._client.put_object(request)
+            return await self._client.put_object(request)
 
     async def signed_get_url(self, key: str, *, expires_seconds: int | None = None) -> str:
         """业务完成权限校验后生成临时下载链接，签名不会检查对象是否存在。"""
