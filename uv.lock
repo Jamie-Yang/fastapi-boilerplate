@@ -424,7 +424,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = "~=2.16.4" },
     { name = "redis", specifier = "~=8.2.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "~=2.0.59" },
-    { name = "starlette" },
+    { name = "starlette", specifier = "~=1.10.0" },
     { name = "uvicorn", extras = ["standard"], specifier = "~=0.56.0" },
 ]
 
