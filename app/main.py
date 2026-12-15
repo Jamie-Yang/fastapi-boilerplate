@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -8,12 +9,15 @@ from app.cache import RedisCache
 from app.config import load_settings
 from app.database import open_database
 from app.errors import register_exception_handlers
+from app.log_format import mask_uvicorn_error
 from app.logging import RequestLogMiddleware, configure_logging
 from app.redis import open_redis
 
 
 def create_app() -> FastAPI:
     """创建应用实例并注册路由。"""
+    # Uvicorn 可能在 lifespan 退出后才记录启动或关闭异常。
+    logging.getLogger("uvicorn.error").addFilter(mask_uvicorn_error)
     settings = load_settings()
 
     @asynccontextmanager

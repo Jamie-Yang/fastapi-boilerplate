@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from copy import copy
 from datetime import UTC, datetime
 
 # 匹配常见的键值对、请求头及连接字符串中的凭据。
@@ -11,6 +12,7 @@ _SECRET = re.compile(
 )
 _CREDENTIALS = re.compile(r"(://[^/\s:@]*:)[^/\s@]+@")
 _PHONE = re.compile(r"(?<!\d)(1[3-9]\d)\d{4}(\d{4})(?!\d)")
+_TRACE_FORMATTER = logging.Formatter()
 
 
 def mask_sensitive(text: str) -> str:
@@ -19,6 +21,23 @@ def mask_sensitive(text: str) -> str:
     text = _CREDENTIALS.sub(r"\1***@", text)
     text = _SECRET.sub(r"\1***", text)
     return _PHONE.sub(r"\1****\2", text)
+
+
+def mask_uvicorn_error(record: logging.LogRecord) -> logging.LogRecord:
+    """先展开异常链和请求 ID，再脱敏，避免输出端重新拼接原始堆栈。"""
+    if record.levelno < logging.WARNING and not record.exc_info:
+        return record
+
+    safe = copy(record)
+    safe.message = mask_sensitive(_TRACE_FORMATTER.format(safe))
+    safe.msg = safe.message
+    safe.args = ()
+    safe.exc_info = None
+    safe.exc_text = None
+    safe.stack_info = None
+    # Uvicorn 的彩色输出会优先使用 color_message。
+    vars(safe).pop("color_message", None)
+    return safe
 
 
 class AppFormatter(logging.Formatter):
