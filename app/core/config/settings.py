@@ -21,6 +21,8 @@ class AppSettings(BaseModel, extra="forbid"):
     """应用公开配置，缺省时关闭接口文档。"""
 
     title: str = "FastAPI Boilerplate"
+    # 服务基础路径可留空，非空时每段以 / 开头，末尾不加 /。
+    api_prefix: str = Field(default="", pattern=r"^(?:/[\w-][\w.-]*)*$")
     api_docs_enabled: bool = False
 
 

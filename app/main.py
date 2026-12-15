@@ -18,13 +18,18 @@ def create_app() -> FastAPI:
     for name in ("uvicorn.error", "apscheduler.executors.default"):
         logging.getLogger(name).addFilter(mask_error_record)
     settings = load_settings()
+    prefix = settings.api_prefix
 
+    # FastAPI 独立注册文档路由，需显式使用与服务接口相同的前缀。
     app = Application(
         title=settings.title,
         lifespan=partial(lifespan, settings, register_tasks),
-        openapi_url="/openapi.json" if settings.api_docs_enabled else None,
+        openapi_url=f"{prefix}/openapi.json" if settings.api_docs_enabled else None,
+        docs_url=f"{prefix}/docs",
+        redoc_url=f"{prefix}/redoc",
+        swagger_ui_oauth2_redirect_url=f"{prefix}/docs/oauth2-redirect",
     )
     app.add_middleware(RequestLogMiddleware)
     register_exception_handlers(app)
-    app.include_router(api_router)
+    app.include_router(api_router, prefix=prefix)
     return app
