@@ -8,8 +8,8 @@ from pydantic import BaseModel, ByteSize, Field, PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from .storage import (
-    DatabasePoolSettings,
-    DatabaseSettings,
+    MySQLPoolSettings,
+    MySQLSettings,
     OSSPolicy,
     OSSSettings,
     RedisPolicy,
@@ -58,7 +58,7 @@ class TomlSettings(BaseModel, extra="forbid", hide_input_in_errors=True):
     log: LogSettings = Field(default_factory=LogSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
     scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
-    database: DatabasePoolSettings = Field(default_factory=DatabasePoolSettings)
+    mysql: MySQLPoolSettings = Field(default_factory=MySQLPoolSettings)
     redis: RedisPolicy
     oss: OSSPolicy
 
@@ -76,7 +76,7 @@ class Settings(BaseSettings, AppSettings):
         hide_input_in_errors=True,
     )
 
-    database: DatabaseSettings = Field(default_factory=DatabaseSettings)
+    mysql: MySQLSettings = Field(default_factory=MySQLSettings)
     log: LogSettings = Field(default_factory=LogSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
     scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)

@@ -19,7 +19,7 @@ MIN_OSS_URL_TTL_SECONDS = 2
 MAX_OSS_URL_TTL_SECONDS = 7 * 24 * 60 * 60
 
 
-class DatabasePoolSettings(BaseModel, extra="forbid"):
+class MySQLPoolSettings(BaseModel, extra="forbid"):
     """每个进程的 MySQL 连接上限为 pool_size 加 max_overflow。"""
 
     pool_size: PositiveInt = 5
@@ -29,8 +29,8 @@ class DatabasePoolSettings(BaseModel, extra="forbid"):
     pool_recycle_seconds: PositiveInt = 1800
 
 
-class DatabaseSettings(DatabasePoolSettings):
-    """数据库连接地址仅从运行时环境变量或本地 .env 读取。"""
+class MySQLSettings(MySQLPoolSettings):
+    """MySQL 连接地址仅从运行时环境变量或本地 .env 读取。"""
 
     url: SecretStr | None = None
 

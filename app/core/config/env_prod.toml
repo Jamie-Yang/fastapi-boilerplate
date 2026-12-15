@@ -22,7 +22,7 @@ timeout_seconds = 5
 mode = "off"
 timezone = "Asia/Shanghai"
 
-[database]
+[mysql]
 # 单进程连接上限为 pool_size + max_overflow，默认不创建额外连接。
 pool_size = 5
 max_overflow = 0

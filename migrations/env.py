@@ -55,13 +55,13 @@ def run_migrations(connection: Connection | None = None) -> None:
 
 async def run_online() -> None:
     """迁移命令使用独立的短连接，复用应用的环境配置。"""
-    database = load_settings().database
-    if database.url is None:
-        raise CommandError("执行数据库迁移前请配置 APP_DATABASE_URL")
+    mysql = load_settings().mysql
+    if mysql.url is None:
+        raise CommandError("执行 MySQL 迁移前请配置 APP_MYSQL_URL")
 
     engine = create_async_engine(
-        database.url.get_secret_value(),
-        connect_args={"connect_timeout": database.connect_timeout_seconds},
+        mysql.url.get_secret_value(),
+        connect_args={"connect_timeout": mysql.connect_timeout_seconds},
         poolclass=NullPool,
         hide_parameters=True,
     )

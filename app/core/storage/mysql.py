@@ -3,12 +3,12 @@ from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.core.config import DatabaseSettings
+from app.core.config import MySQLSettings
 
 
 @asynccontextmanager
-async def open_database(
-    settings: DatabaseSettings,
+async def open_mysql(
+    settings: MySQLSettings,
 ) -> AsyncGenerator[async_sessionmaker[AsyncSession] | None]:
     """应用内复用连接池，关闭时释放连接。"""
     if settings.url is None:

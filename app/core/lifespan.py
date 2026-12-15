@@ -13,7 +13,7 @@ from app.core.http import create_http_client
 from app.core.logging import configure_logging
 from app.core.scheduler import TaskScheduler
 from app.core.storage.cache import RedisCache
-from app.core.storage.mysql import open_database
+from app.core.storage.mysql import open_mysql
 from app.core.storage.oss import ObjectStorage, open_oss
 from app.core.storage.redis import open_redis
 
@@ -39,7 +39,7 @@ async def lifespan(
     async with (
         configure_logging(settings.log),
         create_http_client(settings.http) as http,
-        open_database(settings.database) as factory,
+        open_mysql(settings.mysql) as factory,
         open_redis(settings.redis) as redis,
         open_oss(settings.oss) as object_storage,
     ):

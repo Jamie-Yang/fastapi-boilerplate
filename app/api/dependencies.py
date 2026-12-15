@@ -17,7 +17,7 @@ async def get_session(request: Request) -> AsyncGenerator[AsyncSession]:
     """按请求创建会话，写入事务由业务代码显式提交。"""
     factory: async_sessionmaker[AsyncSession] | None = request.state.session_factory
     if factory is None:
-        raise RuntimeError("使用数据库前请配置 APP_DATABASE_URL")
+        raise RuntimeError("使用 MySQL 前请配置 APP_MYSQL_URL")
     async with factory() as session:
         yield session
 
@@ -27,7 +27,7 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
 async def get_redis(request: Request) -> Redis:
-    """仅在路由声明 Redis 依赖时检查配置。"""
+    """为声明 Redis 依赖的路由提供共享客户端。"""
     client: Redis | None = request.state.redis
     if client is None:
         raise RuntimeError("使用 Redis 前请配置 APP_REDIS_URL")
@@ -70,7 +70,7 @@ HttpClientDep = Annotated[AsyncClient, Depends(get_http_client)]
 
 
 async def get_object_storage(request: Request) -> ObjectStorage:
-    """仅要求使用对象存储的路由配置 OSS。"""
+    """为声明对象存储依赖的路由提供共享的 OSS 服务。"""
     storage: ObjectStorage | None = request.state.object_storage
     if storage is None:
         raise RuntimeError("使用对象存储前请配置 APP_OSS_*")
