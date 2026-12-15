@@ -78,13 +78,16 @@ async def configure_logging(settings: LogSettings) -> AsyncGenerator[None]:
         handlers: list[logging.Handler] = [console]
 
         if settings.file_enabled:
-            file_handler = await asyncio.to_thread(AppLogFile, settings, console)
-            stack.callback(file_handler.close)
             queue_handler = FileQueueHandler()
             stack.callback(queue_handler.close)
+            file_handler = await asyncio.to_thread(AppLogFile, settings, console)
             listener = FileQueueListener(queue_handler, file_handler, console)
-            listener.start()
-            # 逆序清理：移除处理器、排空队列，再关闭文件和控制台。
+            try:
+                listener.start()
+            except RuntimeError:
+                file_handler.close()
+                raise
+            # 逆序清理：先卸载日志入口，再通知消费线程排空队列并关闭文件。
             stack.push_async_callback(asyncio.to_thread, listener.stop)
             handlers.append(queue_handler)
 

@@ -1,8 +1,10 @@
 import logging
-from logging.handlers import QueueHandler, QueueListener
-from queue import Full, Queue
+from logging.handlers import QueueHandler
+from queue import Full, Queue, ShutDown
+from threading import Thread
 
 _logger = logging.getLogger(__name__)
+_DRAIN_TIMEOUT_SECONDS = 5
 
 
 def console_alert(console: logging.Handler, level: int, message: str, **fields: str | int) -> None:
@@ -20,16 +22,16 @@ class FileQueueHandler(QueueHandler):
         self.buffer = Queue[logging.LogRecord](maxsize=1024)
         super().__init__(self.buffer)
         self._dropped = 0
-        self._accepting = True
 
     def enqueue(self, record: logging.LogRecord) -> None:
         """Handler.handle 已持有处理器锁，入队时不等待空位。"""
-        if not self._accepting:
-            return
         try:
             self.buffer.put_nowait(record)
         except Full:
             self._dropped += 1
+        except ShutDown:
+            # 卸载处理器前已经开始的日志调用，可能在关闭队列后才完成格式化。
+            return
 
     def take_dropped(self) -> int:
         """与生产线程互斥，读取计数后开始下一轮统计。"""
@@ -41,37 +43,46 @@ class FileQueueHandler(QueueHandler):
         finally:
             self.release()
 
-    def drain(self) -> None:
-        """等正在写入的生产线程退出后停止入队，释放锁再等待消费完成。"""
-        self.acquire()
-        try:
-            self._accepting = False
-        finally:
-            self.release()
-        self.buffer.join()
 
-
-class FileQueueListener(QueueListener):
-    """文件积压清空后直接向控制台汇总告警，避免告警再次进入队列。"""
+class FileQueueListener(Thread):
+    """文件处理器归消费线程所有，停机等待超时也不会从另一线程关闭它。"""
 
     def __init__(
         self, source: FileQueueHandler, file: logging.Handler, console: logging.Handler
     ) -> None:
-        super().__init__(source.buffer, file)
+        super().__init__(name="app-log-writer", daemon=True)
         self.source = source
+        self.file = file
         self.console = console
 
-    def handle(self, record: logging.LogRecord) -> None:
-        """消费完一轮积压后汇总，避免逐条告警。"""
-        super().handle(record)
-        if not self.source.buffer.empty():
-            return
-
-        count = self.source.take_dropped()
-        if count:
-            console_alert(self.console, logging.WARNING, f"log.dropped count={count}")
+    def run(self) -> None:
+        """队列关闭后继续消费已有记录，直到 get() 报告队列排空。"""
+        queue = self.source.buffer
+        try:
+            while True:
+                record = queue.get()
+                try:
+                    self.file.handle(record)
+                finally:
+                    queue.task_done()
+                if queue.empty() and (count := self.source.take_dropped()):
+                    console_alert(self.console, logging.WARNING, "log.dropped", count=count)
+        except ShutDown:
+            pass
+        finally:
+            # 消费线程异常退出时也停止入队，防止继续积压无人处理的日志。
+            queue.shutdown(immediate=True)
+            self.file.close()
 
     def stop(self) -> None:
-        """先排空队列，确保标准库可以立即插入停止信号。"""
-        self.source.drain()
-        super().stop()
+        """停止入队并限时等待，超时后由后台线程继续处理剩余记录。"""
+        self.source.buffer.shutdown()
+        self.join(timeout=_DRAIN_TIMEOUT_SECONDS)
+        if self.is_alive():
+            console_alert(
+                self.console,
+                logging.WARNING,
+                "log.file_drain_timeout",
+                timeout_seconds=_DRAIN_TIMEOUT_SECONDS,
+                queued=self.source.buffer.qsize(),
+            )
