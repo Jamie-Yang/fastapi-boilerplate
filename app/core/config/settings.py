@@ -3,7 +3,7 @@ import tomllib
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ByteSize, Field, PositiveInt
+from pydantic import BaseModel, ByteSize, Field, PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from .storage import DatabasePoolSettings, DatabaseSettings, RedisPolicy, RedisSettings
@@ -28,17 +28,24 @@ class LogSettings(BaseModel, extra="forbid"):
     compress: bool = True
 
 
+class HttpSettings(BaseModel, extra="forbid", allow_inf_nan=False):
+    """出站 HTTP 请求各阶段的默认超时时间。"""
+
+    timeout_seconds: PositiveFloat = 5.0
+
+
 class TomlSettings(BaseModel, extra="forbid", hide_input_in_errors=True):
     """限定 TOML 的公开配置分组，避免连接地址写入版本库。"""
 
     app: AppSettings = Field(default_factory=AppSettings)
     log: LogSettings = Field(default_factory=LogSettings)
+    http: HttpSettings = Field(default_factory=HttpSettings)
     database: DatabasePoolSettings = Field(default_factory=DatabasePoolSettings)
     redis: RedisPolicy
 
 
 class Settings(BaseSettings, AppSettings):
-    """应用配置，分组字段对应 APP_LOG_*、APP_DATABASE_* 和 APP_REDIS_*。"""
+    """应用配置，分组字段对应 APP_LOG_*、APP_HTTP_*、APP_DATABASE_* 和 APP_REDIS_*。"""
 
     model_config = SettingsConfigDict(
         env_prefix="APP_",
@@ -52,6 +59,7 @@ class Settings(BaseSettings, AppSettings):
 
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     log: LogSettings = Field(default_factory=LogSettings)
+    http: HttpSettings = Field(default_factory=HttpSettings)
     redis: RedisSettings
 
     @classmethod

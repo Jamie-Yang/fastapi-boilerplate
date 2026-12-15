@@ -11,6 +11,10 @@ max_size = "100MB"
 retention_days = 30
 compress = true
 
+[http]
+# 连接、读写和等待连接池分别使用此超时值。
+timeout_seconds = 5
+
 [database]
 # 单进程连接上限为 pool_size + max_overflow，默认不创建额外连接。
 pool_size = 5

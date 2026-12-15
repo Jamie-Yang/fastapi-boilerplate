@@ -1,9 +1,10 @@
-"""公共路由依赖，业务模块可按需注入会话、缓存或 Redis 客户端。"""
+"""公共路由依赖，按需注入数据库会话、缓存和共享客户端。"""
 
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
 from fastapi import Depends, Request
+from httpx import AsyncClient
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -45,3 +46,11 @@ async def get_cache(request: Request) -> RedisCache:
 
 # 路由通过 CacheDep 注入带命名空间的缓存。
 CacheDep = Annotated[RedisCache, Depends(get_cache)]
+
+
+async def get_http_client(request: Request) -> AsyncClient:
+    """借用应用共享的 HTTP 客户端，路由无需关闭或修改其全局配置。"""
+    return request.state.http
+
+
+HttpClientDep = Annotated[AsyncClient, Depends(get_http_client)]
