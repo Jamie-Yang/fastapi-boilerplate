@@ -110,11 +110,19 @@ class TaskScheduler:
         else:
             assert lock is not None
             async with asyncio.TaskGroup() as group:
-                contender = group.create_task(self._compete(lock))
+                contender = group.create_task(self._run_distributed(lock))
                 try:
                     yield
                 finally:
                     contender.cancel()
+
+    async def _run_distributed(self, lock: DistributedLock) -> None:
+        """隔离调度器故障，避免后台任务失败时 TaskGroup 取消应用的 lifespan。"""
+        try:
+            await self._compete(lock)
+        except Exception:
+            # Redis 暂时不可用由竞争循环重试。其他故障停止本进程调度，停机取消仍向外传播。
+            logging.getLogger(__name__).critical("scheduler.disabled", exc_info=True)
 
     async def _compete(self, lock: DistributedLock) -> None:
         """持锁期间自动续期。续期失败会取消调度，进程崩溃后其他实例需等租约到期。"""
