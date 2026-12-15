@@ -1,10 +1,11 @@
 import json
 import logging
 import os
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .masking import mask_sensitive
+from .masking import mask_fields, mask_sensitive
 
 # 用项目相对路径区分不同模块的同名文件，不暴露部署目录。
 _PROJECT_PREFIX = str(Path(__file__).parents[3]) + os.sep
@@ -36,8 +37,9 @@ class AppFormatter(logging.Formatter):
             if key in vars(record):
                 value = vars(record)[key]
                 fields[key] = mask_sensitive(value) if isinstance(value, str) else value
-        event_fields = getattr(record, "event_fields", None)
-        if event_fields:
+        raw_fields = getattr(record, "event_fields", None)
+        if isinstance(raw_fields, Mapping) and raw_fields:
+            event_fields = mask_fields(raw_fields)
             # 文本模式也使用 JSON 转义字段中的换行和引号。
             fields["fields"] = (
                 event_fields

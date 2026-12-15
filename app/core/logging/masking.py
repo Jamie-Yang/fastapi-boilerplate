@@ -5,38 +5,71 @@ from collections.abc import Mapping
 from copy import copy
 from itertools import islice
 
-# 文本按键值对匹配，结构化字段直接检查键名，两者共用凭据名称。
-_HEADER_KEYS = r"authorization|cookie|set-cookie"
-_SECRET_KEYS = (
-    r"password|passwd|secret|(?:access[_-]?|refresh[_-]?)?token|api[_-]?key"
-    r"|(?:app_oss_)?(?:access[_-]?key[_-]?(?:id|secret)|security[_-]?token)"
-    r"|x-oss-(?:credential|signature|security-token)"
+# 文本与结构化日志共用完整字段名。新增字段时使用小写，省略下划线和短横线。
+_HEADER_FIELDS = frozenset({"authorization", "proxyauthorization", "cookie", "setcookie"})
+_SENSITIVE_FIELDS = _HEADER_FIELDS.union(
+    {"password", "passwd", "secret", "clientsecret", "apikey", "xapikey"},
+    {"token", "accesstoken", "refreshtoken", "idtoken", "authtoken", "xauthtoken"},
+    {"accesskeyid", "accesskeysecret", "securitytoken"},
+    {"appossaccesskeyid", "appossaccesskeysecret", "apposssecuritytoken"},
+    {"xosscredential", "xosssignature", "xosssecuritytoken"},
+    {"phone", "phoneno", "phonenumber", "mobile", "mobileno", "mobilenumber"},
+    {"realname", "fullname", "username", "contactname", "recipientname"},
+    {"idcard", "idcardno", "idcardnumber", "identityno", "identitynumber"},
+    {"bankcard", "bankcardno", "bankcardnumber", "cardno", "cardnumber"},
+    {"creditcard", "creditcardno", "creditcardnumber"},
+    {"debitcard", "debitcardno", "debitcardnumber"},
+    {"姓名", "手机号", "手机号码", "身份证", "身份证号", "身份证号码", "银行卡号"},
 )
-_HEADER = re.compile(rf"""(?i)(\b(?:{_HEADER_KEYS})["']?\s*[:=]\s*)[^\r\n]+""")
-_SECRET = re.compile(
-    rf"""(?ix)(\b(?:{_SECRET_KEYS})"""
-    r"""["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;&}]+)"""
+
+_KEY = re.compile(r"""(?<![\w-])([\w-]{1,64})["']?[ \t]*[:=：][ \t]*""")
+_HEADER_VALUE = re.compile(r"[^\r\n]+")
+# 无引号的值允许包含空格（如姓名、分组卡号），到下一个字段或分隔符为止。
+_VALUE = re.compile(
+    r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')"""
+    r"|[^\r\n,;&}]+?(?=[\r\n,;&}]|[ \t][\w-]{1,64}[:=：]|\Z)"
 )
 _CREDENTIALS = re.compile(r"(://[^/\s:@]*:)[^/\s@]+@")
-_PHONE = re.compile(r"(?<!\d)(1[3-9]\d)\d{4}(\d{4})(?!\d)")
+_ID_CARD = re.compile(r"(?<!\d)[1-9]\d{5}[ -]?(?:19|20)\d{6}[ -]?\d{3}[\dXx](?!\d)")
+_PHONE = re.compile(r"(?<!\d)(?:\+?86[ ._-]?)?(1[3-9]\d)[ ._-]?\d{4}[ ._-]?(\d{4})(?!\d)")
 _TRACE_FORMATTER = logging.Formatter()
 
-
 _EVENT_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
-_FIELD_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
-_SENSITIVE = re.compile(rf"{_HEADER_KEYS}|{_SECRET_KEYS}|phone", re.IGNORECASE)
+_FIELD_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}")
 _MAX_FIELDS = 32
 _MAX_TEXT = 512
 
 type EventValue = str | int | float | bool | None
 
 
+def _normalize_key(key: str) -> str:
+    """让 accessToken、access_token 和 access-token 共用同一条规则。"""
+    return key.lower().replace("_", "").replace("-", "")
+
+
 def mask_sensitive(text: str) -> str:
-    """在序列化前隐藏常见凭据和手机号，保留 JSON 的转义结构。"""
-    text = _HEADER.sub(r"\1***", text)
+    """处理连接串和常见号码，再按完整字段名遮盖文本中的敏感值。"""
     text = _CREDENTIALS.sub(r"\1***@", text)
-    text = _SECRET.sub(r"\1***", text)
-    return _PHONE.sub(r"\1****\2", text)
+    text = _ID_CARD.sub("***", text)
+    text = _PHONE.sub(r"\1****\2", text)
+    if not any(separator in text for separator in ("=", ":", "：")):
+        return text
+
+    # 只匹配键，避免 url=... 等普通字段吞掉其中的签名参数。
+    parts: list[str] = []
+    start = 0
+    for match in _KEY.finditer(text):
+        if match.start() < start:
+            continue
+        key = _normalize_key(match[1])
+        if key not in _SENSITIVE_FIELDS:
+            continue
+        pattern = _HEADER_VALUE if key in _HEADER_FIELDS else _VALUE
+        if value := pattern.match(text, match.end()):
+            parts.extend((text[start : match.end()], "***"))
+            start = value.end()
+    parts.append(text[start:])
+    return "".join(parts)
 
 
 def mask_error_record(record: logging.LogRecord) -> logging.LogRecord:
@@ -58,7 +91,7 @@ def mask_error_record(record: logging.LogRecord) -> logging.LogRecord:
 
 def _safe_value(key: str, value: EventValue) -> EventValue:
     """只记录有界标量，避免将请求体、复杂对象或非有限数写入日志。"""
-    if _SENSITIVE.search(key):
+    if _normalize_key(key) in _SENSITIVE_FIELDS:
         return "***"
     if isinstance(value, str):
         return mask_sensitive(value) if len(value) <= _MAX_TEXT else "[omitted]"
@@ -71,17 +104,25 @@ def _safe_value(key: str, value: EventValue) -> EventValue:
     return "[omitted]"
 
 
-def mask_event(name: str, fields: Mapping[str, EventValue]) -> tuple[str, dict[str, EventValue]]:
-    """在写入日志前校验事件名，限制字段数量并脱敏。"""
-    if not _EVENT_NAME.fullmatch(name):
-        name = "event.invalid_name"
+class _MaskedFields(dict[str, EventValue]):
+    """标记已脱敏的字段，控制台与文件格式化时可以复用同一份结果。"""
 
-    # 单独存放业务字段，避免覆盖日志级别、请求 ID 等公共字段。
-    data = {
-        key: _safe_value(key, value)
-        for key, value in islice(fields.items(), _MAX_FIELDS)
-        if _FIELD_NAME.fullmatch(key) and key != "_omitted_fields"
-    }
+
+def mask_fields(fields: Mapping[str, EventValue]) -> dict[str, EventValue]:
+    """逐项处理结构化字段，直接通过 logging.extra 传入的字典也遵循相同规则。"""
+    if isinstance(fields, _MaskedFields):
+        return fields
+    data = _MaskedFields()
+    for key, value in islice(fields.items(), _MAX_FIELDS):
+        if isinstance(key, str) and _FIELD_NAME.fullmatch(key) and key != "_omitted_fields":
+            data[key] = _safe_value(key, value)
     if len(data) != len(fields):
         data["_omitted_fields"] = len(fields) - len(data)
-    return name, data
+    return data
+
+
+def mask_event(name: str, fields: Mapping[str, EventValue]) -> tuple[str, dict[str, EventValue]]:
+    """业务事件在进入日志系统前完成事件名校验和字段脱敏。"""
+    if not _EVENT_NAME.fullmatch(name):
+        name = "event.invalid_name"
+    return name, mask_fields(fields)
