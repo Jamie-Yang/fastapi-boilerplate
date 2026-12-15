@@ -5,11 +5,11 @@ from fastapi import FastAPI
 
 from app.api.exception_handlers import register_exception_handlers
 from app.api.openapi import Application
-from app.api.request_log_middleware import RequestLogMiddleware
 from app.api.router import api_router
 from app.core.config import load_settings
 from app.core.lifespan import lifespan
 from app.core.logging import mask_error_record
+from app.core.logging.middleware import RequestLogMiddleware
 from app.tasks import register_tasks
 
 
