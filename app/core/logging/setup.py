@@ -9,9 +9,15 @@ from pathlib import Path
 from concurrent_log_handler import ConcurrentTimedRotatingFileHandler
 
 from app.core.config import LogSettings
+from app.core.context import get_request_id
 from app.core.logging.file_queue import FileQueueHandler, FileQueueListener
 from app.core.logging.formatter import AppFormatter
-from app.core.logging.middleware import add_request_id
+
+
+def add_request_id(record: logging.LogRecord) -> bool:
+    """为 app 下的业务日志补充当前异步请求的 ID。"""
+    record.request_id = get_request_id() or "-"
+    return True
 
 
 class AppLogFile(ConcurrentTimedRotatingFileHandler):

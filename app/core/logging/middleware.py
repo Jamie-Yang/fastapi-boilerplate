@@ -1,20 +1,12 @@
 import logging
-import re
-from contextvars import ContextVar
 from time import perf_counter
-from uuid import uuid4
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-request_id = ContextVar("request_id", default="-")
+from app.core.context import request_context
+
 logger = logging.getLogger("app.logging")
-
-
-def add_request_id(record: logging.LogRecord) -> bool:
-    """为 app 下的业务日志补充当前异步请求的 ID。"""
-    record.request_id = request_id.get()
-    return True
 
 
 class RequestLogMiddleware:
@@ -29,20 +21,19 @@ class RequestLogMiddleware:
             return
 
         incoming = Headers(scope=scope).get("x-request-id", "")
-        current_id = incoming if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", incoming) else uuid4().hex
-        scope.setdefault("state", {})["request_id"] = current_id
-        start = perf_counter()
-        status = 500
+        with request_context(incoming) as current_id:
+            scope.setdefault("state", {})["request_id"] = current_id
+            start = perf_counter()
+            status = 500
 
-        async def send_with_id(message: Message) -> None:
-            """在响应开始时记录状态码并写入请求 ID，保留流式响应。"""
-            nonlocal status
-            if message["type"] == "http.response.start":
-                status = message["status"]
-                MutableHeaders(scope=message)["X-Request-ID"] = current_id
-            await send(message)
+            async def send_with_id(message: Message) -> None:
+                """在响应开始时记录状态码并写入请求 ID，保留流式响应。"""
+                nonlocal status
+                if message["type"] == "http.response.start":
+                    status = message["status"]
+                    MutableHeaders(scope=message)["X-Request-ID"] = current_id
+                await send(message)
 
-        with request_id.set(current_id):
             try:
                 await self.app(scope, receive, send_with_id)
             except Exception as exc:
