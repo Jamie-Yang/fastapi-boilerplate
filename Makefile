@@ -27,8 +27,10 @@ sync:
 setup: sync
 	uv run --locked prek install
 
+# 除 Python 源码外，只监听当前环境的 TOML 配置。
 dev:
-	uv run --locked uvicorn app.main:create_app --factory --reload --reload-dir app --no-access-log
+	uv run --locked uvicorn app.main:create_app --factory --reload --reload-dir app \
+		--reload-include "env_$${APP_ENV:-local}.toml" --no-access-log
 
 # 用法：make db-revision message="create users"
 db-revision:
