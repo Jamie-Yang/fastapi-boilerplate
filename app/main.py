@@ -62,7 +62,7 @@ def create_app() -> FastAPI:
     app = Application(
         title=settings.title,
         lifespan=lifespan,
-        openapi_url="/openapi.json" if settings.docs_enabled else None,
+        openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     )
     app.add_middleware(RequestLogMiddleware)
     register_exception_handlers(app)

@@ -11,7 +11,7 @@ class AppSettings(BaseModel, extra="forbid"):
     """应用公开配置，缺省时关闭接口文档。"""
 
     title: str = "FastAPI Boilerplate"
-    docs_enabled: bool = False
+    api_docs_enabled: bool = False
 
 
 class LogSettings(BaseModel, extra="forbid"):

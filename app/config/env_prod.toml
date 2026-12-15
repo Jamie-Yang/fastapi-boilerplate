@@ -1,6 +1,6 @@
 [app]
 title = "FastAPI Boilerplate"
-docs_enabled = false
+api_docs_enabled = false
 
 [log]
 level = "INFO"
