@@ -1,4 +1,5 @@
 import logging
+from ipaddress import ip_address
 from time import perf_counter
 
 from starlette.datastructures import Headers, MutableHeaders
@@ -8,6 +9,18 @@ from app.core.context import request_context
 from app.core.http import REQUEST_ID_HEADER
 
 logger = logging.getLogger("app.logging")
+
+
+def _client_ip(scope: Scope) -> str:
+    """只记录 ASGI 提供的 IP，代理头由服务器按可信代理配置解析。"""
+    client = scope.get("client")
+    if not client:
+        return "-"
+    try:
+        # 去掉 IPv6 地址可能携带的网卡标识。
+        return str(ip_address(client[0].partition("%")[0]))
+    except ValueError:
+        return "-"
 
 
 class RequestLogMiddleware:
@@ -47,6 +60,7 @@ class RequestLogMiddleware:
                     logging.ERROR if status >= 500 else logging.INFO,
                     "http.request",
                     extra={
+                        "client_ip": _client_ip(scope),
                         "method": scope["method"],
                         "route": route,
                         "status": status,

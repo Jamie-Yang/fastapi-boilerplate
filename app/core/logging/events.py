@@ -11,4 +11,5 @@ def event(name: str, /, *, level: int = logging.INFO, **fields: EventValue) -> N
         return
 
     name, data = mask_event(name, fields)
-    _logger.log(level, name, extra={"event_fields": data})
+    # 跳过 event() 这一层，让日志定位到实际调用处。
+    _logger.log(level, name, extra={"event_fields": data}, stacklevel=2)

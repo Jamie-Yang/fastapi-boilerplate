@@ -1,8 +1,13 @@
 import json
 import logging
+import os
 from datetime import UTC, datetime
+from pathlib import Path
 
 from .masking import mask_sensitive
+
+# 用项目相对路径区分不同模块的同名文件，不暴露部署目录。
+_PROJECT_PREFIX = str(Path(__file__).parents[3]) + os.sep
 
 
 class AppFormatter(logging.Formatter):
@@ -16,14 +21,18 @@ class AppFormatter(logging.Formatter):
         """将请求耗时和状态码保留为可检索的数值字段。"""
         timestamp = datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds")
         message = mask_sensitive(super().format(record))
+        source = record.pathname.removeprefix(_PROJECT_PREFIX)
         fields: dict[str, object] = {
             "time": timestamp,
             "level": record.levelname,
             "logger": record.name,
+            "file": record.filename if os.path.isabs(source) else source,
+            "function": record.funcName,
+            "line": record.lineno,
             "request_id": mask_sensitive(getattr(record, "request_id", "-")),
             "message": message,
         }
-        for key in ("method", "route", "status", "duration_ms"):
+        for key in ("method", "route", "status", "duration_ms", "client_ip"):
             if key in vars(record):
                 value = vars(record)[key]
                 fields[key] = mask_sensitive(value) if isinstance(value, str) else value

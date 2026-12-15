@@ -2,6 +2,16 @@ import logging
 from logging.handlers import QueueHandler, QueueListener
 from queue import Full, Queue
 
+_logger = logging.getLogger(__name__)
+
+
+def console_alert(console: logging.Handler, level: int, message: str, **fields: str | int) -> None:
+    """直接交给控制台格式化，避免文件告警再次入队，停机排空时仍可输出。"""
+    path, line, function, _ = _logger.findCaller(stacklevel=2)
+    record = logging.LogRecord(__name__, level, path, line, message, (), None, function)
+    record.event_fields = fields
+    console.handle(record)
+
 
 class FileQueueHandler(QueueHandler):
     """只缓存文件副本，队列满时跳过新记录并累计丢弃数量。"""
@@ -59,10 +69,7 @@ class FileQueueListener(QueueListener):
 
         count = self.source.take_dropped()
         if count:
-            warning = logging.LogRecord(
-                __name__, logging.WARNING, __file__, 0, "log.dropped count=%d", (count,), None
-            )
-            self.console.handle(warning)
+            console_alert(self.console, logging.WARNING, f"log.dropped count={count}")
 
     def stop(self) -> None:
         """先排空队列，确保标准库可以立即插入停止信号。"""
