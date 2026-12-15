@@ -48,6 +48,9 @@ class MySQLSettings(MySQLPoolSettings):
             raise ValueError("请使用 mysql+aiomysql:// 并指定主机和数据库名")
         if url.port is not None and not 1 <= url.port <= 65535:
             raise ValueError("MySQL 端口应在 1 到 65535 之间")
+        # SQLAlchemy 的 MySQL 方言会转发这些参数，但 aiomysql 不接受它们。
+        if {"read_timeout", "write_timeout", "compress"} & url.query.keys():
+            raise ValueError("aiomysql 不支持 read_timeout、write_timeout 或 compress 参数")
         return value
 
 
@@ -85,9 +88,10 @@ class RedisSettings(RedisPolicy):
             db = url.path.removeprefix("/") or "0"
         else:
             raise ValueError("请指定有效的 Redis 主机或 Unix 套接字路径")
-        if not db.isdecimal() or not all(
-            v.isdecimal() for v in parse_qs(url.query, keep_blank_values=True).get("db", [])
-        ):
+        query = parse_qs(url.query, keep_blank_values=True)
+        if "ssl" in query:
+            raise ValueError("Redis 通过 rediss:// 启用 TLS，请移除 ssl 查询参数")
+        if not db.isdecimal() or not all(v.isdecimal() for v in query.get("db", [])):
             raise ValueError("Redis 库编号必须为非负整数")
         return value
 
