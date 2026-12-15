@@ -11,7 +11,7 @@ from sqlalchemy import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.core.config import load_settings
+from app.core.config import load_mysql_settings
 from app.models.registry import target_metadata
 
 logging.basicConfig(level=logging.INFO)
@@ -55,7 +55,7 @@ def run_migrations(connection: Connection | None = None) -> None:
 
 async def run_online() -> None:
     """迁移命令使用独立的短连接，复用应用的环境配置。"""
-    mysql = load_settings().mysql
+    mysql = load_mysql_settings()
     if mysql.url is None:
         raise CommandError("执行 MySQL 迁移前请配置 APP_MYSQL_URL")
 

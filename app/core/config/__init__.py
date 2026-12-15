@@ -1,4 +1,12 @@
-from .settings import HttpSettings, LogSettings, SchedulerSettings, Settings, load_settings
+from .settings import (
+    HttpSettings,
+    LogSettings,
+    SchedulerSettings,
+    Settings,
+    load_api_prefix,
+    load_mysql_settings,
+    load_settings,
+)
 from .storage import MySQLSettings, OSSSettings, RedisSettings
 
 __all__ = [
@@ -9,5 +17,7 @@ __all__ = [
     "RedisSettings",
     "SchedulerSettings",
     "Settings",
+    "load_api_prefix",
+    "load_mysql_settings",
     "load_settings",
 ]

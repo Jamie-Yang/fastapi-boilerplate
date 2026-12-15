@@ -19,7 +19,7 @@ MIN_OSS_URL_TTL_SECONDS = 2
 MAX_OSS_URL_TTL_SECONDS = 7 * 24 * 60 * 60
 
 
-class MySQLPoolSettings(BaseModel, extra="forbid"):
+class MySQLPoolSettings(BaseModel, extra="forbid", hide_input_in_errors=True):
     """每个进程的 MySQL 连接上限为 pool_size 加 max_overflow。"""
 
     pool_size: PositiveInt = 5

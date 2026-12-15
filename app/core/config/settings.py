@@ -2,7 +2,7 @@ import os
 import re
 import tomllib
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ByteSize, Field, PositiveFloat, PositiveInt
@@ -17,8 +17,10 @@ from .storage import (
     RedisSettings,
 )
 
+_ROOT = Path(__file__).resolve().parents[3]
 
-class AppSettings(BaseModel, extra="forbid"):
+
+class AppSettings(BaseModel, extra="forbid", hide_input_in_errors=True):
     """应用公开配置，缺省时关闭接口文档。"""
 
     title: str = "FastAPI Boilerplate"
@@ -64,8 +66,8 @@ class TomlSettings(BaseModel, extra="forbid", hide_input_in_errors=True):
     oss: OSSPolicy
 
 
-class Settings(BaseSettings, AppSettings):
-    """应用配置，按分组覆盖字段，例如 APP_SCHEDULER_MODE。"""
+class _RuntimeSettings(BaseSettings):
+    """应用、迁移命令和存活探针共用的环境变量解析规则。"""
 
     model_config = SettingsConfigDict(
         env_prefix="APP_",
@@ -76,13 +78,6 @@ class Settings(BaseSettings, AppSettings):
         dotenv_filtering="only_existing",
         hide_input_in_errors=True,
     )
-
-    mysql: MySQLSettings = Field(default_factory=MySQLSettings)
-    log: LogSettings = Field(default_factory=LogSettings)
-    http: HttpSettings = Field(default_factory=HttpSettings)
-    scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
-    redis: RedisSettings
-    oss: OSSSettings
 
     @classmethod
     def settings_customise_sources(
@@ -97,21 +92,59 @@ class Settings(BaseSettings, AppSettings):
         return env_settings, dotenv_settings, init_settings
 
 
-def load_settings() -> Settings:
+class _MigrationSettings(_RuntimeSettings):
+    """只接受 MySQL 分组，保持 APP_MYSQL_URL 等变量的读取方式。"""
+
+    mysql: MySQLSettings
+
+
+class _AppEnvironment(_RuntimeSettings, AppSettings):
+    """应用公共字段可由 APP_API_PREFIX 等环境变量覆盖。"""
+
+
+class Settings(_AppEnvironment):
+    """服务启动时校验所有配置分组。"""
+
+    mysql: MySQLSettings = Field(default_factory=MySQLSettings)
+    log: LogSettings = Field(default_factory=LogSettings)
+    http: HttpSettings = Field(default_factory=HttpSettings)
+    scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
+    redis: RedisSettings
+    oss: OSSSettings
+
+
+def _read_environment() -> tuple[str, Path | None, dict[str, Any]]:
     """按 APP_ENV 选择 TOML，仅本地开发加载项目根目录的 .env。"""
     env = os.getenv("APP_ENV", "local")
     if env not in ("local", "test", "prod"):
         raise ValueError("APP_ENV 必须为 local、test 或 prod")
 
     path = Path(__file__).with_name(f"env_{env}.toml")
-    # 配置位于 app/core/config，.env 始终从项目根目录读取。
-    root = path.parents[3]
-    env_file = root / ".env" if env == "local" else None
+    env_file = _ROOT / ".env" if env == "local" else None
     with path.open("rb") as file:
-        data = tomllib.load(file)
+        return env, env_file, tomllib.load(file)
+
+
+def load_mysql_settings() -> MySQLSettings:
+    """迁移只校验 MySQL 公开参数和运行时连接信息。"""
+    _, env_file, data = _read_environment()
+    pool = MySQLPoolSettings.model_validate(data.get("mysql", {}))
+    return _MigrationSettings(_env_file=env_file, mysql=pool.model_dump()).mysql
+
+
+def load_api_prefix() -> str:
+    """存活探针只读取应用分组，无需加载存储和调度配置。"""
+    _, env_file, data = _read_environment()
+    app = AppSettings.model_validate(data.get("app", {}))
+    return _AppEnvironment(_env_file=env_file, **app.model_dump()).api_prefix
+
+
+def load_settings() -> Settings:
+    """合并完整应用配置，允许逐项覆盖 TOML 中的公开参数。"""
+    env, env_file, data = _read_environment()
 
     # 从 Python 项目名生成稳定的默认前缀，保留各存储显式指定的命名空间。
-    with (root / "pyproject.toml").open("rb") as file:
+    with (_ROOT / "pyproject.toml").open("rb") as file:
         name = tomllib.load(file)["project"]["name"]
     project = re.sub(r"[-_.]+", "-", name).lower()
     for group, prefix in (("redis", f"{project}:{env}"), ("oss", f"{project}/{env}")):

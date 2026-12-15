@@ -4,10 +4,10 @@ from contextlib import closing
 from http.client import HTTPConnection
 from urllib.parse import quote
 
-from app.core.config import load_settings
+from app.core.config import load_api_prefix
 
 if __name__ == "__main__":
-    path = f"{load_settings().api_prefix}/health"
+    path = f"{load_api_prefix()}/health"
     with closing(HTTPConnection("127.0.0.1", 8000, timeout=3)) as connection:
         connection.request("GET", quote(path))
         raise SystemExit(connection.getresponse().status != 200)
