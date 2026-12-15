@@ -1,4 +1,5 @@
 import os
+import re
 import tomllib
 from pathlib import Path
 from typing import Literal
@@ -103,11 +104,22 @@ def load_settings() -> Settings:
         raise ValueError("APP_ENV 必须为 local、test 或 prod")
 
     path = Path(__file__).with_name(f"env_{env}.toml")
-    with path.open("rb") as file:
-        config = TomlSettings.model_validate(tomllib.load(file))
-
     # 配置位于 app/core/config，.env 始终从项目根目录读取。
-    env_file = path.parents[3] / ".env" if env == "local" else None
+    root = path.parents[3]
+    env_file = root / ".env" if env == "local" else None
+    with path.open("rb") as file:
+        data = tomllib.load(file)
+
+    # 从 Python 项目名生成稳定的默认前缀，保留各存储显式指定的命名空间。
+    with (root / "pyproject.toml").open("rb") as file:
+        name = tomllib.load(file)["project"]["name"]
+    project = re.sub(r"[-_.]+", "-", name).lower()
+    for group, prefix in (("redis", f"{project}:{env}"), ("oss", f"{project}/{env}")):
+        options = data.get(group)
+        if isinstance(options, dict):
+            options.setdefault("key_prefix", prefix)
+
+    config = TomlSettings.model_validate(data)
     # 保留嵌套字典，允许环境变量逐项覆盖 TOML 配置。
     groups = config.model_dump(exclude={"app"})
     return Settings(_env_file=env_file, **config.app.model_dump(), **groups)

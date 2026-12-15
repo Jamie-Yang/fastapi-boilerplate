@@ -32,7 +32,7 @@ connect_timeout_seconds = 3
 pool_recycle_seconds = 1800
 
 [redis]
-key_prefix = "fastapi-boilerplate:prod"
+# key_prefix 默认使用「项目名:环境」，缓存和分布式锁共用。
 default_ttl_seconds = 300
 max_connections = 10
 # 依次限制等待空闲连接、建立连接和读写数据的时间。
@@ -42,6 +42,6 @@ socket_timeout_seconds = 2
 
 [oss]
 # 只配置策略不会启用 OSS。业务使用相对对象键，前缀由客户端统一添加。
-key_prefix = "fastapi-boilerplate/prod"
+# key_prefix 默认使用「项目名/环境」。已有文件的项目改名前应显式固定前缀。
 max_concurrent_uploads = 5
 signed_url_ttl_seconds = 900
