@@ -23,7 +23,7 @@ async def configure_logging(settings: LogSettings) -> AsyncGenerator[None]:
     formatter = AppFormatter(settings.format, reuse_output=settings.file_enabled)
     async with AsyncExitStack() as stack:
         console = logging.StreamHandler()
-        queue_handler = FileQueueHandler() if settings.file_enabled else None
+        queue_handler = FileQueueHandler(console) if settings.file_enabled else None
         handlers = (console, queue_handler) if queue_handler is not None else (console,)
 
         # 文件处理器初始化时可能触发轮转告警，提前配置好控制台输出。
@@ -34,7 +34,7 @@ async def configure_logging(settings: LogSettings) -> AsyncGenerator[None]:
 
         if queue_handler is not None:
             file_handler = await asyncio.to_thread(AppLogFile, settings, console)
-            listener = FileQueueListener(queue_handler, file_handler, console)
+            listener = FileQueueListener(queue_handler, file_handler)
             try:
                 listener.start()
             except RuntimeError:
