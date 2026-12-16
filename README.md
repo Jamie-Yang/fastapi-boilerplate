@@ -17,11 +17,15 @@ make dev
 - [GET /health](http://127.0.0.1:8000/health) 检查 HTTP 服务能否响应，不访问外部依赖。
 - [GET /ready](http://127.0.0.1:8000/ready) 并发检查已配置的 MySQL 和 Redis，每项超时预算为 2 秒。任一探测失败返回 503，二者都未配置时返回 200。OSS 和调度器不参与就绪判断。
 
-### 从模板创建新项目
+## 从模板创建新项目
 
-1. 在 [pyproject.toml](pyproject.toml) 修改 `[project].name`，执行 `uv lock` 并提交更新后的锁文件。各环境的 `[app].title` 控制文档标题。
-2. 在首次写入前确认 Redis 与 OSS 前缀。默认使用规范化的项目名和环境名，项目名会转为小写，连续的点、下划线和短横线统一替换为一个短横线。
-3. 已经写入数据的项目如果要改名，先通过 `APP_REDIS_KEY_PREFIX` 和 `APP_OSS_KEY_PREFIX` 固定原有前缀。否则滚动发布时新旧实例可能使用不同的锁，原有相对对象键也会指向其他目录。
+- [ ] 在 [pyproject.toml](pyproject.toml) 的 `[project]` 中修改 `name` 和 `description`，确认初始版本 `version`。
+- [ ] 执行 `uv lock` 更新 [uv.lock](uv.lock)，将它与 `pyproject.toml` 一起提交。`make setup` 和 `make dev` 都会检查锁文件是否与项目配置一致。
+- [ ] 在 [本地](app/core/config/env_local.toml)、[测试](app/core/config/env_test.toml)、[生产](app/core/config/env_prod.toml) 的 `[app]` 配置中修改文档标题 `title`，并更新 [settings.py](app/core/config/settings.py) 中的默认值 `AppSettings.title`。
+- [ ] 首次写入前确认 Redis 键前缀 `项目名:环境` 和 OSS 对象前缀 `项目名/环境`。生成前缀时，项目名会转为小写，连续的点、下划线和短横线统一替换为一个短横线。
+- [ ] 更新 README 的标题、项目简介和 Docker 命令中的镜像名 `fastapi-boilerplate`。
+
+**已有数据的项目改名时**，先用 `APP_REDIS_KEY_PREFIX` 和 `APP_OSS_KEY_PREFIX` 固定各环境原有的前缀。否则滚动发布时新旧实例可能使用不同的锁，原有相对对象键也会指向其他目录。
 
 ## 环境与配置
 
@@ -117,13 +121,35 @@ make db-upgrade
 
 默认输出到控制台。设置 `APP_LOG_FILE_ENABLED=true` 后，同时写入 `logs/app.log`，按 UTC 日期和大小轮转。文件队列满时丢弃新的文件副本，控制台仍正常输出。停机时应用最多等待写入线程 5 秒，超时会告警，进程退出时剩余记录可能丢失。
 
-## 代码检查与容器
+## 代码检查
 
 `make check` 依次运行 Ruff 检查、格式检查和 ty 类型检查。`make fix` 修复可自动处理的问题，`make fmt` 格式化代码。提交钩子同时校验 Conventional Commits 格式。
 
+## Docker 启动与验证
+
+在仓库根目录构建镜像并启动容器。如果本机正在运行 `make dev`，先停止它以释放 8000 端口。
+
 ```sh
 docker build -t fastapi-boilerplate .
-docker run --rm -p 8000:8000 fastapi-boilerplate
+docker run --rm -p 127.0.0.1:8000:8000 fastapi-boilerplate
+```
+
+镜像默认使用生产配置（`APP_ENV=prod`）。生产环境关闭了 API 文档，模板也没有注册根路由，所以 `/docs` 和 `/` 都会返回 404。服务启动后，在另一个终端请求 `/health`。如果设置了 `APP_API_PREFIX=/api`，请改用 `/api/health`。
+
+```sh
+curl -i http://127.0.0.1:8000/health
+```
+
+服务正常时会返回 HTTP 200 和以下 JSON 响应。
+
+```json
+{"code":0,"message":"ok","data":{"status":"ok"}}
+```
+
+要查看接口文档，可用同一镜像再启动一个测试容器，映射到本机 8001 端口，然后打开 [Swagger UI](http://127.0.0.1:8001/docs)。
+
+```sh
+docker run --rm -e APP_ENV=test -p 127.0.0.1:8001:8000 fastapi-boilerplate
 ```
 
 镜像以非 root 用户运行，默认启动一个 Uvicorn 进程。容器的存活检查访问本地 8000 端口，并读取配置中的服务前缀。部署平台可另外配置就绪探针。启用文件日志并挂载目录时，确保 UID/GID `10001:10001` 对日志目录具有写权限。
