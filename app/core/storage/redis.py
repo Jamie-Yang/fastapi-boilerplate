@@ -13,6 +13,7 @@ async def open_redis(settings: RedisSettings) -> AsyncGenerator[Redis | None]:
         yield None
         return
 
+    # 缓存、分布式锁和业务命令共用连接池，保留默认的零重试，避免超时后重复写入。
     pool = BlockingConnectionPool.from_url(
         settings.url.get_secret_value(),
         decode_responses=True,
@@ -20,6 +21,7 @@ async def open_redis(settings: RedisSettings) -> AsyncGenerator[Redis | None]:
         timeout=settings.pool_timeout_seconds,
         socket_connect_timeout=settings.connect_timeout_seconds,
         socket_timeout=settings.socket_timeout_seconds,
+        health_check_interval=settings.health_check_interval_seconds,
     )
     async with Redis.from_pool(pool) as client:
         yield client

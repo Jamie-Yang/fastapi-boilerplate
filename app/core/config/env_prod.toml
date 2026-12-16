@@ -38,6 +38,8 @@ max_connections = 10
 pool_timeout_seconds = 2
 connect_timeout_seconds = 2
 socket_timeout_seconds = 2
+# 连接空闲超过此秒数后，下一次发送命令前先执行 PING。设为 0 关闭检查。
+health_check_interval_seconds = 30
 
 [oss]
 # 只配置策略不会启用 OSS。业务使用相对对象键，前缀由客户端统一添加。

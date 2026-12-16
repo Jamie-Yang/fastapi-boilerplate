@@ -128,6 +128,8 @@ Redis 和 OSS 默认按项目和环境隔离数据。生成前缀时，项目名
 
 设置 `APP_REDIS_URL` 启用 Redis。普通连接使用 `redis://`，TLS 连接使用 `rediss://`。
 
+连接空闲超过 30 秒后，客户端在下一条命令前执行 `PING`。通过 `redis.health_check_interval_seconds` 调整间隔，设为 `0` 可关闭检查。共享客户端默认不自动重试失败的命令，避免重复写入。
+
 | 路由依赖 | 用途 | 键名 |
 | --- | --- | --- |
 | `RedisDep` | 原始 Redis 客户端 | 调用方指定完整键名 |

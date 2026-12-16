@@ -63,6 +63,7 @@ class RedisPolicy(BaseModel, extra="forbid"):
     pool_timeout_seconds: PositiveInt = 2
     connect_timeout_seconds: PositiveInt = 2
     socket_timeout_seconds: PositiveInt = 2
+    health_check_interval_seconds: NonNegativeInt = 30
 
 
 class RedisSettings(RedisPolicy):
