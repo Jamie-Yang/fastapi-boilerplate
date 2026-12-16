@@ -20,7 +20,7 @@ def add_request_id(record: logging.LogRecord) -> bool:
 async def configure_logging(settings: LogSettings) -> AsyncGenerator[None]:
     """在请求线程完成脱敏和格式化，文件写入与压缩交给后台线程。"""
     app_logger = logging.getLogger("app")
-    formatter = AppFormatter(settings.format)
+    formatter = AppFormatter(settings.format, reuse_output=settings.file_enabled)
     async with AsyncExitStack() as stack:
         console = logging.StreamHandler()
         stack.callback(console.close)
