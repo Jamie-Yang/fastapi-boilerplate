@@ -69,7 +69,7 @@ class TomlSettings(BaseModel, extra="forbid", hide_input_in_errors=True):
         """校验公开配置，Redis 和 OSS 显式声明的前缀优先于项目默认值。"""
         values = data.copy()
         for group, prefix in (("redis", f"{project}:{env}"), ("oss", f"{project}/{env}")):
-            options = data.get(group)
+            options = data.get(group, {})
             if isinstance(options, dict):
                 values[group] = {"key_prefix": prefix, **options}
         return cls.model_validate(values)
