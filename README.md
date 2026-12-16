@@ -52,9 +52,11 @@ make dev
 
 服务前缀同时作用于接口、探针和文档。网关移除前缀时，Uvicorn 通过 `root_path` 告知框架外部路径，供文档和重定向使用。将 `UVICORN_ROOT_PATH` 传给启动进程，应用读取的 `.env` 对 Uvicorn 启动参数无效。
 
-## 添加业务模块
+## 添加模块
 
-在 [app/modules](app/modules/) 下按业务领域建包，按需要添加路由、入参和响应模型、服务、ORM 模型。模块之间通过公开服务协作。
+在 [app/modules](app/modules/) 下按业务领域或独立功能建包。可以参考 [健康检查模块](app/modules/health/router.py)，在模块的 `router.py` 中定义接口，再到 [app/api/router.py](app/api/router.py) 注册路由。
+
+健康检查模块只定义 `/health` 和 `/ready` 两个接口，复用 [存储探测逻辑](app/core/storage/readiness.py)。业务模块按需添加请求与响应模型、服务和 ORM 模型，模块之间通过公开服务协作。
 
 | 入口 | 职责 |
 | --- | --- |
