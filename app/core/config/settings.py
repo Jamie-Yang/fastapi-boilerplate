@@ -38,7 +38,6 @@ class LogSettings(BaseModel, extra="forbid"):
     dir: Path = Path("logs")
     max_size: ByteSize = Field(default=ByteSize(100_000_000), gt=0)
     retention_days: PositiveInt = 30
-    compress: bool = True
 
 
 class HttpSettings(BaseModel, extra="forbid", allow_inf_nan=False):

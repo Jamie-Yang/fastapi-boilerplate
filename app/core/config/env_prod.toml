@@ -12,7 +12,6 @@ file_enabled = false
 dir = "logs"
 max_size = "100MB"
 retention_days = 30
-compress = true
 
 [http]
 # 连接、读写和等待连接池分别使用此超时值。
