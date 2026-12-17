@@ -4,6 +4,7 @@
 !uv.lock
 !app/core/config/env_*.toml
 !app/**/*.py
+!scripts/healthcheck.py
 !migrations/**/*.py
 !migrations/script.py.mako
 !migrations/versions/.gitkeep

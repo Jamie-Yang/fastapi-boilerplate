@@ -24,12 +24,13 @@ COPY --from=dependencies /app/.venv /app/.venv
 COPY pyproject.toml ./
 COPY migrations/ ./migrations/
 COPY app/ ./app/
+COPY scripts/healthcheck.py ./scripts/healthcheck.py
 
 USER 10001:10001
 EXPOSE 8000
 
 # 使用应用配置的服务前缀探测存活状态，独立于 MySQL 和 Redis。
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD ["python", "-m", "app.healthcheck"]
+    CMD ["python", "-m", "scripts.healthcheck"]
 
 CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
