@@ -3,7 +3,9 @@ import math
 import re
 from collections.abc import Mapping
 from copy import copy
+from dataclasses import dataclass
 from itertools import islice
+from types import TracebackType
 
 # 文本与结构化日志共用完整字段名。新增字段时使用小写，省略下划线和短横线。
 _HEADER_FIELDS = frozenset({"authorization", "proxyauthorization", "cookie", "setcookie"})
@@ -35,12 +37,15 @@ _ID_CARD = re.compile(r"(?<!\d)[1-9]\d{5}[ -]?(?:19|20)\d{6}[ -]?\d{3}[\dXx](?!\
 _PHONE = re.compile(r"(?<!\d)(?:\+?86[ ._-]?)?(1[3-9]\d)[ ._-]?\d{4}[ ._-]?(\d{4})(?!\d)")
 _TRACE_FORMATTER = logging.Formatter()
 
-_EVENT_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 _FIELD_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}")
 _MAX_FIELDS = 32
 _MAX_TEXT = 512
 
-type EventValue = str | int | float | bool | None
+type FieldValue = str | int | float | bool | None
+# sys.exc_info() 在异常处理范围外返回三个 None。
+type _ExcInfo = (
+    tuple[type[BaseException], BaseException, TracebackType | None] | tuple[None, None, None]
+)
 
 
 def _normalize_key(key: str) -> str:
@@ -90,7 +95,7 @@ def mask_error_record(record: logging.LogRecord) -> logging.LogRecord:
     return safe
 
 
-def _safe_value(key: str, value: EventValue) -> EventValue:
+def _safe_value(key: str, value: FieldValue) -> FieldValue:
     """只记录有界标量，避免将请求体、复杂对象或非有限数写入日志。"""
     if _normalize_key(key) in _SENSITIVE_FIELDS:
         return "***"
@@ -105,15 +110,9 @@ def _safe_value(key: str, value: EventValue) -> EventValue:
     return "[omitted]"
 
 
-class _MaskedFields(dict[str, EventValue]):
-    """标记已脱敏的字段，控制台与文件格式化时可以复用同一份结果。"""
-
-
-def mask_fields(fields: Mapping[str, EventValue]) -> dict[str, EventValue]:
-    """逐项处理结构化字段，直接通过 logging.extra 传入的字典也遵循相同规则。"""
-    if isinstance(fields, _MaskedFields):
-        return fields
-    data = _MaskedFields()
+def _mask_fields(fields: Mapping[str, FieldValue]) -> dict[str, FieldValue]:
+    """过滤无效字段，限制数量并逐项脱敏。"""
+    data: dict[str, FieldValue] = {}
     for key, value in islice(fields.items(), _MAX_FIELDS):
         if isinstance(key, str) and _FIELD_NAME.fullmatch(key) and key != "_omitted_fields":
             data[key] = _safe_value(key, value)
@@ -122,8 +121,36 @@ def mask_fields(fields: Mapping[str, EventValue]) -> dict[str, EventValue]:
     return data
 
 
-def mask_event(name: str, fields: Mapping[str, EventValue]) -> tuple[str, dict[str, EventValue]]:
-    """业务事件在进入日志系统前完成事件名校验和字段脱敏。"""
-    if not _EVENT_NAME.fullmatch(name):
-        name = "event.invalid_name"
-    return name, mask_fields(fields)
+@dataclass(frozen=True, slots=True)
+class MaskedLog:
+    """只保存脱敏后的消息、字段和堆栈，不持有异常对象或调用帧。"""
+
+    message: str
+    fields: dict[str, FieldValue]
+    exception: str | None
+
+    @classmethod
+    def from_record(cls, record: logging.LogRecord) -> MaskedLog:
+        """复用应用入口的结果，直接使用标准库的日志在格式化前补做脱敏。"""
+        if isinstance(record.msg, cls):
+            return record.msg
+        fields = getattr(record, "event_fields", None)
+        return mask_log(
+            record.getMessage(),
+            fields if isinstance(fields, Mapping) else {},
+            record.exc_info or None,
+        )
+
+    def __str__(self) -> str:
+        """应用格式化器未启用时，标准库仍能输出脱敏后的异常链。"""
+        return f"{self.message}\n{self.exception}" if self.exception else self.message
+
+
+def mask_log(
+    message: str, fields: Mapping[str, FieldValue], exc_info: _ExcInfo | None = None
+) -> MaskedLog:
+    """在写入日志前分别处理消息、结构化字段和当前异常链。"""
+    trace = None
+    if exc_info and exc_info[0] is not None:
+        trace = mask_sensitive(_TRACE_FORMATTER.formatException(exc_info))
+    return MaskedLog(mask_sensitive(message), _mask_fields(fields), trace)

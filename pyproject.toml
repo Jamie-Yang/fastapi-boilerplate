@@ -43,3 +43,4 @@ line-length = 100
 
 [tool.ruff.lint]
 extend-select = ["I", "B", "UP", "ASYNC"]
+logger-objects = ["app.core.logging.logger"]

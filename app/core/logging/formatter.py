@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
-from .masking import mask_fields, mask_sensitive
+from .masking import MaskedLog, mask_sensitive
 
 # 用项目相对路径区分不同模块的同名文件，不暴露部署目录。
 _PROJECT_PREFIX = str(Path(__file__).parents[3]) + os.sep
@@ -45,9 +45,9 @@ class AppFormatter(logging.Formatter):
         return line
 
     def _build_fields(self, record: logging.LogRecord) -> dict[str, object]:
-        """组装并脱敏日志字段，保留请求耗时和状态码的数值类型。"""
+        """复用入口已脱敏的内容，保留请求耗时和状态码的数值类型。"""
+        entry = MaskedLog.from_record(record)
         timestamp = datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds")
-        message = mask_sensitive(super().format(record))
         source = record.pathname.removeprefix(_PROJECT_PREFIX)
         fields: dict[str, object] = {
             "time": timestamp,
@@ -57,24 +57,32 @@ class AppFormatter(logging.Formatter):
             "function": record.funcName,
             "line": record.lineno,
             "request_id": mask_sensitive(getattr(record, "request_id", "-")),
-            "message": message,
+            "message": entry.message,
         }
         attributes = vars(record)
         for key in ("method", "route", "status", "duration_ms", "client_ip"):
             if key in attributes:
                 value = attributes[key]
                 fields[key] = mask_sensitive(value) if isinstance(value, str) else value
-        raw_fields = getattr(record, "event_fields", None)
-        if isinstance(raw_fields, Mapping) and raw_fields:
-            fields["fields"] = mask_fields(raw_fields)
+        if entry.fields:
+            fields["fields"] = entry.fields
+        if entry.exception:
+            fields["exception"] = entry.exception
         return fields
 
     @staticmethod
     def _format_text(fields: Mapping[str, object]) -> str:
-        """按 key=value 拼接文本，用 JSON 转义事件字段中的换行和引号。"""
+        """消息中的换行转义为可见字符，异常堆栈单独换行。"""
         parts = []
         for key, value in fields.items():
-            if key == "fields":
+            if key == "exception":
+                continue
+            if key == "message" and isinstance(value, str):
+                value = value.replace("\r", "\\r").replace("\n", "\\n")
+            elif key == "fields":
                 value = json.dumps(value, ensure_ascii=False)
             parts.append(f"{key}={value}")
-        return " ".join(parts)
+        line = " ".join(parts)
+        if trace := fields.get("exception"):
+            return f"{line}\n{trace}"
+        return line

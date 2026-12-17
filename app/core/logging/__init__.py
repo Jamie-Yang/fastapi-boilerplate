@@ -1,5 +1,5 @@
-from .events import event
+from . import logger
 from .masking import mask_error_record
 from .setup import configure_logging
 
-__all__ = ["configure_logging", "event", "mask_error_record"]
+__all__ = ["configure_logging", "logger", "mask_error_record"]

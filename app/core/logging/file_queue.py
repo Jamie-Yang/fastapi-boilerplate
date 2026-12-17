@@ -1,6 +1,5 @@
 import logging
 from contextlib import closing
-from logging.handlers import QueueHandler
 from queue import Full, Queue, ShutDown
 from threading import Thread
 from time import monotonic
@@ -11,20 +10,20 @@ _DRAIN_TIMEOUT_SECONDS = 5
 _DROP_REPORT_INTERVAL_SECONDS = 60
 
 
-class FileQueueHandler(QueueHandler):
-    """只缓存文件副本，队列满时跳过新记录并累计丢弃数量。"""
+class FileQueueHandler(logging.Handler):
+    """队列只保存已脱敏的最终文本，避免保留原始记录的附加属性。"""
 
     def __init__(self, console: logging.Handler) -> None:
-        self.buffer = Queue[logging.LogRecord](maxsize=1024)
-        super().__init__(self.buffer)
+        super().__init__()
+        self.buffer = Queue[str](maxsize=1024)
         self.console = console
         self._dropped = 0
         self._next_report_at: float | None = None
 
-    def enqueue(self, record: logging.LogRecord) -> None:
-        """Handler.handle 已持有处理器锁，入队时不等待空位。"""
+    def emit(self, record: logging.LogRecord) -> None:
+        """复用控制台的格式化结果，入队时不等待空位。"""
         try:
-            self.buffer.put_nowait(record)
+            self.buffer.put_nowait(self.format(record))
         except Full:
             # 即使文件线程卡在写入中，入队端仍能及时报告丢弃。
             self._dropped += 1
@@ -35,6 +34,13 @@ class FileQueueHandler(QueueHandler):
         except ShutDown:
             # 卸载处理器前已经开始的日志调用，可能在关闭队列后才完成格式化。
             return
+        except Exception as exc:  # noqa: BLE001 - 日志故障不能中断业务或输出原始记录。
+            console_alert(
+                self.console,
+                logging.ERROR,
+                "log.file_enqueue_failed",
+                error_type=type(exc).__name__,
+            )
 
     def _report_dropped(self) -> None:
         """持有处理器锁时汇总本轮新增的丢弃数，告警只发往控制台。"""
@@ -86,11 +92,14 @@ class FileQueueListener(Thread):
         try:
             while True:
                 try:
-                    record = queue.get()
+                    line = queue.get()
                 except ShutDown:
                     return
                 try:
-                    self.file.handle(record)
+                    # 文件处理器需要 LogRecord。时间、级别和调用位置已包含在文本中。
+                    self.file.handle(
+                        logging.LogRecord("app", logging.NOTSET, "", 0, line, (), None)
+                    )
                 finally:
                     queue.task_done()
                 if queue.empty():

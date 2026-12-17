@@ -1,5 +1,4 @@
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable
 from functools import partial
 
@@ -7,7 +6,7 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.logging import event
+from app.core.logging import logger
 
 _PROBE_TIMEOUT_SECONDS = 2
 
@@ -44,5 +43,5 @@ async def storage_ready(
             continue
         ready = False
         reason = type(result).__name__ if isinstance(result, Exception) else "unexpected_response"
-        event("readiness.failed", level=logging.WARNING, dependency=name, reason=reason)
+        logger.warning("readiness.failed", dependency=name, reason=reason)
     return ready

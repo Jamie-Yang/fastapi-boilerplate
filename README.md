@@ -170,13 +170,33 @@ Redis 和 OSS 默认按项目和环境隔离数据。生成前缀时，项目名
 
 ## 日志
 
-使用 [`event()`](app/core/logging/events.py) 记录业务事件。事件名固定，字段值限字符串、数字、布尔值或 `None`。禁止记录原始凭据和完整请求体。访问日志记录路由模板，无法获取模板时记录 `unmatched`。
+通过 [`logger`](app/core/logging/logger.py) 记录业务日志。消息支持普通文本和固定事件名。需要按事件统计或告警时，建议使用固定事件名，将变量作为关键字参数传入。
+
+```python
+import logging
+
+from app.core.logging import logger
+
+logger.info("订单创建成功", order_id=1024)
+logger.info("order.created", order_id=1024)
+logger.log(logging.WARNING, "order.payment_pending", order_id=1024)
+```
+
+- 固定级别使用 `debug()`、`info()`、`warning()`、`error()` 或 `critical()`。动态指定级别使用 `log(level, message, ...)`。
+- 在 `except` 中使用 `logger.exception("order.create_failed", order_id=order_id)`，以 `ERROR` 级别记录当前异常。其他级别可通过 `exc_info=True` 附带堆栈。
+- 结构化字段值限字符串、数字、布尔值或 `None`。禁止记录原始凭据和完整请求体。
+
+`logger` 在调用标准库前对消息、业务字段和异常堆栈进行[脱敏](app/core/logging/masking.py)。JSON 日志分别使用 `message`、`fields` 和 `exception` 保存这三项内容。
+
+业务日志（`app`）与访问日志（`app.access`）通过 `request_id` 关联。访问日志记录路由模板，无法获取模板时记录 `unmatched`。
+
+每次执行定时任务都会生成独立的 `request_id`。任务失败时，可通过该 ID 关联任务日志与 APScheduler 输出的异常堆栈。
 
 默认输出到控制台。设置 `APP_LOG_FILE_ENABLED=true` 后，同时写入 `logs/app.log`。
 
-- 文件按 UTC 日期和大小轮转，默认单文件上限 100 MB，归档保留 30 天。
-- 写入队列满时丢弃新增的文件日志副本，控制台输出不受影响。
-- 服务关闭时最多等待写入线程 5 秒。超时后记录告警，进程退出时可能丢失尚未写入的日志。
+- 文件按 UTC 日期和大小轮转，默认保留 30 天的归档。文件大小达到 `log.max_size`（默认 100 MB）后，在下一条日志写入前轮转，单个文件可能超过该阈值。
+- 文件队列只保存脱敏后的文本。队列满时丢弃新增的文件日志副本，控制台输出不受影响。
+- 应用关闭时，`lifespan` 最多等待文件写入线程 5 秒。超时后记录告警并继续关闭流程。进程退出可能耗时更长，尚未写入的日志可能丢失。
 
 ## 部署
 

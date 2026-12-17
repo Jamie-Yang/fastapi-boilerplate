@@ -7,7 +7,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.context import REQUEST_ID_HEADER, request_context
 
-logger = logging.getLogger("app.logging")
+# 访问日志独立分类，HTTP 属性保留在顶层，便于按路由和状态码检索。
+_access_logger = logging.getLogger("app.access")
 
 
 def _route_template(scope: Scope) -> str:
@@ -62,12 +63,8 @@ class RequestLogMiddleware:
 
             try:
                 await self.app(scope, receive, send_with_id)
-            except Exception as exc:
-                # Uvicorn 负责打印堆栈，附上请求 ID 方便关联访问日志。
-                exc.add_note(f"request_id={current_id}")
-                raise
             finally:
-                logger.log(
+                _access_logger.log(
                     logging.ERROR if status >= 500 else logging.INFO,
                     "http.request",
                     extra={

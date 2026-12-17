@@ -1,5 +1,4 @@
 import asyncio
-import logging
 import math
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -16,7 +15,7 @@ from redis.exceptions import RedisError
 from app.core.config import SchedulerSettings
 from app.core.context import request_context
 from app.core.distributed_lock import DistributedLock, LockBusyError
-from app.core.logging import event
+from app.core.logging import logger
 
 _LOCK_RETRY_SECONDS = 5
 _SHUTDOWN_GRACE_SECONDS = 10
@@ -36,7 +35,7 @@ class _ScheduledJob:
 
     async def run(self) -> None:
         """限制单次执行时长，异常继续交给 APScheduler 记录脱敏堆栈。"""
-        event("scheduler.job_started", job_id=self.id)
+        logger.info("scheduler.job_started", job_id=self.id)
         deadline = asyncio.timeout(self.timeout_seconds)
         try:
             async with deadline:
@@ -45,20 +44,19 @@ class _ScheduledJob:
             if deadline.expired():
                 raise TimeoutError("任务超时后未传播取消信号")
         except asyncio.CancelledError:
-            event("scheduler.job_cancelled", job_id=self.id)
+            logger.info("scheduler.job_cancelled", job_id=self.id)
             raise
         except Exception as exc:
             # 业务内部也可能抛出 TimeoutError，只有本层期限到达才算任务超时。
-            event(
+            logger.error(
                 "scheduler.job_timeout" if deadline.expired() else "scheduler.job_failed",
-                level=logging.ERROR,
                 job_id=self.id,
                 error_type=type(exc).__name__,
                 timeout_seconds=self.timeout_seconds,
             )
             raise
         else:
-            event("scheduler.job_completed", job_id=self.id)
+            logger.info("scheduler.job_completed", job_id=self.id)
 
 
 class TaskScheduler:
@@ -122,7 +120,7 @@ class TaskScheduler:
             await self._compete(lock)
         except Exception:
             # Redis 暂时不可用由竞争循环重试。其他故障停止本进程调度，停机取消仍向外传播。
-            logging.getLogger(__name__).critical("scheduler.disabled", exc_info=True)
+            logger.critical("scheduler.disabled", exc_info=True)
 
     async def _compete(self, lock: DistributedLock) -> None:
         """持锁期间自动续期。续期失败会取消调度，进程崩溃后其他实例需等租约到期。"""
@@ -136,7 +134,7 @@ class TaskScheduler:
             except LockBusyError:
                 pass
             except RedisError as exc:
-                event("scheduler.lock_failed", level=logging.ERROR, error_type=type(exc).__name__)
+                logger.error("scheduler.lock_failed", error_type=type(exc).__name__)
             await asyncio.sleep(_LOCK_RETRY_SECONDS)
 
     @asynccontextmanager
@@ -156,7 +154,7 @@ class TaskScheduler:
             )
         scheduler.start()
         try:
-            event("scheduler.started", mode=self._settings.mode, jobs=len(self._jobs))
+            logger.info("scheduler.started", mode=self._settings.mode, jobs=len(self._jobs))
             yield
         finally:
             await self._shutdown(scheduler)
@@ -189,7 +187,7 @@ class TaskScheduler:
             scheduler.add_listener(lambda _: stopped.set(), EVENT_SCHEDULER_SHUTDOWN)
             scheduler.shutdown(wait=False)
             await stopped.wait()
-            event("scheduler.stopped")
+            logger.info("scheduler.stopped")
 
     async def _cancel_jobs(self) -> None:
         """同时请求取消，所有任务共用一段清理时间，避免逐个等待拖慢停机。"""
@@ -200,9 +198,8 @@ class TaskScheduler:
         # asyncio.wait 到期就返回，无法强制终止忽略取消的协程。
         _, pending = await asyncio.wait(self._running, timeout=_SHUTDOWN_GRACE_SECONDS)
         for task in pending:
-            event(
+            logger.error(
                 "scheduler.job_shutdown_timeout",
-                level=logging.ERROR,
                 job_id=self._running[task],
                 timeout_seconds=_SHUTDOWN_GRACE_SECONDS,
             )
