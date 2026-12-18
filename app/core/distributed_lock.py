@@ -31,7 +31,10 @@ class DistributedLock:
         wait_seconds: int = 0,
         auto_renew: bool = True,
     ) -> AbstractAsyncContextManager[None]:
-        """默认立即尝试并自动续期。未取得锁抛出 LockBusyError，续期失败抛出 LockRenewalError。"""
+        """默认不等待锁，获取成功后自动续期。未取得锁时抛出 LockBusyError。
+
+        续期失败时会请求取消持锁任务，并在退出上下文时抛出 LockRenewalError。
+        """
         if lease_seconds <= 0 or wait_seconds < 0:
             raise ValueError("锁租约必须大于 0 秒，等待时间不能为负数")
         lock = self.client.lock(

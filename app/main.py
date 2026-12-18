@@ -14,7 +14,6 @@ from app.tasks import register_tasks
 
 
 def create_app() -> FastAPI:
-    """创建应用实例并注册路由。"""
     # 框架有独立的日志出口，且 Uvicorn 可能在 lifespan 退出后才记录异常。
     for name in ("uvicorn.error", "apscheduler.executors.default"):
         logging.getLogger(name).addFilter(mask_error_record)

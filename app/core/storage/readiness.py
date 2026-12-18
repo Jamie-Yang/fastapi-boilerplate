@@ -26,7 +26,7 @@ async def _probe(ping: Callable[[], Awaitable[bool]]) -> bool:
 async def storage_ready(
     session_factory: async_sessionmaker[AsyncSession] | None, redis: Redis | None
 ) -> bool:
-    """并发检查已配置的存储，未配置任何存储时默认就绪。"""
+    """并发检查已配置的 MySQL 和 Redis，两者均未配置时视为就绪。"""
     probes: dict[str, Callable[[], Awaitable[bool]]] = {}
     if session_factory is not None:
         probes["mysql"] = partial(_ping_mysql, session_factory)

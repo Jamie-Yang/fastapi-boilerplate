@@ -17,7 +17,7 @@ type _ErrorFields = dict[str, str | int]
 
 
 def _archive_date(name: str) -> date | None:
-    """仅识别应用生成的日期归档和编号分卷，跳过外部工具处理过的文件。"""
+    """从 app.log.YYYY-MM-DD 及其编号分卷的文件名中解析归档日期。"""
     match = _ARCHIVE.fullmatch(name)
     if not match:
         return None

@@ -47,7 +47,7 @@ class HttpSettings(BaseModel, extra="forbid", allow_inf_nan=False):
 
 
 class SchedulerSettings(BaseModel, extra="forbid"):
-    """单进程调度无需 Redis，多进程由共享 Redis 协调。"""
+    """local 模式下各进程独立调度，distributed 模式下仅持有 Redis 锁的进程调度。"""
 
     mode: Literal["off", "local", "distributed"] = "off"
     timezone: ZoneInfo = ZoneInfo("Asia/Shanghai")
@@ -149,7 +149,7 @@ def load_mysql_settings() -> MySQLSettings:
 
 
 def load_api_prefix() -> str:
-    """存活探针只读取应用分组，无需加载存储和调度配置。"""
+    """读取存活探针使用的路径前缀，仅校验 [app] 分组。"""
     _, env_file, data = _read_environment()
     app = AppSettings.model_validate(data.get("app", {}))
     return _AppEnvironment(_env_file=env_file, **app.model_dump()).api_prefix

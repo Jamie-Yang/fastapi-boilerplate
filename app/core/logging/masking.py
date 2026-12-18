@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from itertools import islice
 from types import TracebackType
 
-# 文本与结构化日志共用完整字段名。新增字段时使用小写，省略下划线和短横线。
+# 新增脱敏规则时，将字段名转为小写并去掉下划线和连字符。
 _HEADER_FIELDS = frozenset({"authorization", "proxyauthorization", "cookie", "setcookie"})
 _SENSITIVE_FIELDS = _HEADER_FIELDS.union(
     {"password", "passwd", "secret", "clientsecret", "apikey", "xapikey"},
@@ -96,7 +96,7 @@ def mask_error_record(record: logging.LogRecord) -> logging.LogRecord:
 
 
 def _safe_value(key: str, value: FieldValue) -> FieldValue:
-    """只记录有界标量，避免将请求体、复杂对象或非有限数写入日志。"""
+    """遮盖敏感字段的值，对其余字段限制类型、字符串长度和数值范围。"""
     if _normalize_key(key) in _SENSITIVE_FIELDS:
         return "***"
     if isinstance(value, str):

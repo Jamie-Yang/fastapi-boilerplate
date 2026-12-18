@@ -18,7 +18,7 @@ def add_request_id(record: logging.LogRecord) -> bool:
 
 @asynccontextmanager
 async def configure_logging(settings: LogSettings) -> AsyncGenerator[None]:
-    """在请求线程完成脱敏和格式化，文件写入、轮转与清理交给后台线程。"""
+    """日志在调用线程完成脱敏和格式化，后台线程负责文件写入、轮转与清理。"""
     app_logger = logging.getLogger("app")
     formatter = AppFormatter(settings.format, reuse_output=settings.file_enabled)
     async with AsyncExitStack() as stack:
